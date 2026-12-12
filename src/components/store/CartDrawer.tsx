@@ -2,18 +2,16 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { CheckIcon, CloseIcon, TrashIcon } from "@/components/Icons";
+import { CloseIcon, TrashIcon } from "@/components/Icons";
+import { deliveryTotals, PICKUP, taxLabel } from "@/lib/order-number";
+import { PAYMENT_LABELS, PAYMENT_METHODS } from "@/lib/payments";
+import { normalizePhone } from "@/lib/phone";
 import { formatMoney, type QuoteIssue } from "@/lib/pricing";
 import type { Order, PaymentMethod } from "@/types";
+import { OrderConfirmation } from "./OrderConfirmation";
 import { ProductImage } from "./ProductImage";
 import { QuantityControl } from "./QuantityControl";
 import { useStore } from "./StoreProvider";
-
-const PAYMENT_LABELS: Record<PaymentMethod, string> = {
-  transfer: "Transferencia",
-  cash_on_delivery: "Efectivo contra entrega",
-  external_gateway: "Pago en línea",
-};
 
 // randomUUID solo existe en contextos seguros (no al probar por IP local).
 const requestId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -25,7 +23,10 @@ export function CartDrawer() {
   const [placed, setPlaced] = useState<Order | null>(null);
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
+  const [pickup, setPickup] = useState(false);
   const money = (amount: number) => formatMoney(amount, settings);
+  const account = user?.role === "wholesale" ? user : null;
+  const totals = deliveryTotals(quote.totals, pickup ? PICKUP : "");
 
   useEffect(() => {
     if (cartOpen) dialog.current?.showModal();
@@ -41,16 +42,20 @@ export function CartDrawer() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    setSending(true);
+    const value = (name: string) => String(form.get(name) ?? "").trim();
     setError("");
+    const phone = account ? undefined : normalizePhone(value("phone"));
+    if (phone === null) return setError("Escribe un teléfono válido.");
+    setSending(true);
     attempt.current ||= requestId();
     try {
       setPlaced(
         await placeOrder({
           requestId: attempt.current,
           paymentMethod: form.get("payment") as PaymentMethod,
-          deliveryAddress: String(form.get("address")).trim(),
-          notes: String(form.get("notes")).trim(),
+          deliveryAddress: pickup ? PICKUP : value("address"),
+          notes: value("notes"),
+          ...(phone && { customerName: value("name"), customerPhone: phone }),
         }),
       );
       attempt.current = "";
@@ -74,7 +79,7 @@ export function CartDrawer() {
     }
   }
 
-  const methods = (Object.keys(PAYMENT_LABELS) as PaymentMethod[]).filter((m) => settings.paymentMethods[m]);
+  const methods = PAYMENT_METHODS.filter((m) => settings.paymentMethods[m]);
 
   return (
     <dialog ref={dialog} onClose={close} onClick={(e) => e.target === e.currentTarget && close()} aria-label="Carrito"
@@ -86,20 +91,7 @@ export function CartDrawer() {
         </div>
 
         {placed ? (
-          <div className="p-6 text-center">
-            <CheckIcon size={48} className="mx-auto text-success" />
-            <p className="mt-3 text-lg font-semibold tabular-nums">{placed.number} · {money(placed.totals.total)}</p>
-            <p className="mt-1 text-sm text-muted">Quedó como pendiente. Puedes seguirlo en tu cuenta.</p>
-            <div className="mt-4 flex flex-col items-center gap-2">
-              <Link href="/cuenta" className="btn-primary" onClick={close}>Ver mis pedidos</Link>
-              {settings.alertsPhone && (
-                <a className="btn-secondary" target="_blank" rel="noreferrer"
-                  href={`https://wa.me/${settings.alertsPhone.replace(/\D/g, "")}?text=${encodeURIComponent(`Nuevo pedido ${placed.number} por ${money(placed.totals.total)}`)}`}>
-                  Avisar al comercio por WhatsApp
-                </a>
-              )}
-            </div>
-          </div>
+          <OrderConfirmation order={placed} onClose={close} />
         ) : cart.length === 0 ? (
           <p className="p-8 text-center text-muted">Tu carrito está vacío.</p>
         ) : status !== "ready" ? (
@@ -142,8 +134,9 @@ export function CartDrawer() {
               {quote.totals.savings > 0 && (
                 <Row label={`Ahorro Nivel ${quote.tier}`} value={`−${money(quote.totals.savings)}`} className="font-semibold text-success" />
               )}
-              <Row label="Envío" value={money(quote.totals.shipping)} />
-              <Row label="Total" value={money(quote.totals.total)} className="pt-1 text-lg font-semibold" />
+              <Row label="Envío" value={money(totals.shipping)} />
+              {totals.tax !== undefined && <Row label={taxLabel(totals.taxIncluded)} value={money(totals.tax)} />}
+              <Row label="Total" value={money(totals.total)} className="pt-1 text-lg font-semibold" />
             </dl>
 
             {quote.issues.length > 0 && (
@@ -152,31 +145,50 @@ export function CartDrawer() {
               </ul>
             )}
 
-            {user ? (
-              <form key={user.id} onSubmit={submit} className="space-y-3">
+            <form key={account?.id ?? "guest"} onSubmit={submit} className="space-y-3">
+              {!account && (
+                <>
+                  <label className="block text-sm font-medium">
+                    Nombre completo
+                    <input name="name" required maxLength={120} autoComplete="name" className="field mt-1 w-full" />
+                  </label>
+                  <label className="block text-sm font-medium">
+                    Teléfono / WhatsApp
+                    <input name="phone" type="tel" required maxLength={20} autoComplete="tel" className="field mt-1 w-full" />
+                  </label>
+                </>
+              )}
+              <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
+                <input type="checkbox" className="size-5 accent-accent" checked={pickup} onChange={(e) => setPickup(e.target.checked)} />
+                Retiro en local
+              </label>
+              {!pickup && (
                 <label className="block text-sm font-medium">
                   Dirección de entrega
-                  <input name="address" required maxLength={300} defaultValue={user.address} className="field mt-1 w-full" />
+                  <input name="address" required maxLength={300} autoComplete="street-address" defaultValue={account?.address} className="field mt-1 w-full" />
                 </label>
-                <label className="block text-sm font-medium">
-                  Notas de entrega
-                  <textarea name="notes" rows={2} maxLength={500} className="field mt-1 w-full py-2" />
-                </label>
-                <label className="block text-sm font-medium">
-                  Forma de pago
-                  <select name="payment" className="field mt-1 w-full">
-                    {methods.map((m) => <option key={m} value={m}>{PAYMENT_LABELS[m]}</option>)}
-                  </select>
-                </label>
-                {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-                {isSample && <p className="text-sm text-warning">Catálogo de muestra: aún no se pueden hacer pedidos.</p>}
-                <button type="submit" className="btn-primary w-full" disabled={sending || isSample || settings.maintenance || quote.issues.length > 0}>
-                  {sending ? "Enviando…" : `Confirmar pedido · ${money(quote.totals.total)}`}
-                </button>
-              </form>
-            ) : (
-              <Link href="/acceso" className="btn-primary w-full" onClick={close}>Inicia sesión para confirmar</Link>
-            )}
+              )}
+              <label className="block text-sm font-medium">
+                Notas (opcional)
+                <textarea name="notes" rows={2} maxLength={500} className="field mt-1 w-full py-2" />
+              </label>
+              <label className="block text-sm font-medium">
+                Forma de pago
+                <select name="payment" className="field mt-1 w-full">
+                  {methods.map((m) => <option key={m} value={m}>{PAYMENT_LABELS[m]}</option>)}
+                </select>
+              </label>
+              {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+              {isSample && <p className="text-sm text-warning">Catálogo de muestra: aún no se pueden hacer pedidos.</p>}
+              <button type="submit" className="btn-primary w-full" disabled={sending || isSample || settings.maintenance || quote.issues.length > 0}>
+                {sending ? "Enviando…" : `Confirmar pedido · ${money(totals.total)}`}
+              </button>
+              {!account && (
+                <p className="text-center text-xs text-muted">
+                  ¿Eres comercio? <Link href="/acceso" className="text-accent" onClick={close}>Acceso o solicitud mayorista</Link>
+                </p>
+              )}
+            </form>
           </div>
         )}
       </div>

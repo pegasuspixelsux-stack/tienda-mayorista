@@ -14,6 +14,7 @@ import {
   where,
 } from "firebase/firestore";
 import { createContext, use, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { SiteBranding } from "./SiteBranding";
 import { seedCategories, seedProducts, seedSettings } from "@/data/catalog";
 import { buildSeedOrders } from "@/data/orders";
 import { setCartQuantity } from "@/lib/cart";
@@ -22,6 +23,8 @@ import {
   NO_SETTINGS, NO_STATUS, withStatus,
 } from "@/lib/demo-db";
 import { getFirebase, isFirebaseConfigured } from "@/lib/firebase";
+import { MY_ORDERS_KEY, NO_SAVED_ORDERS, rememberOrder } from "@/lib/my-orders";
+import { deliveryTotals, GUEST_ID, orderNumber } from "@/lib/order-number";
 import type { OrderRequest } from "@/lib/order-request";
 import { salesByProduct } from "@/lib/home";
 import { calculateTierPrice, effectiveTier, quoteOrder, type CartItem } from "@/lib/pricing";
@@ -203,14 +206,14 @@ function useDemoStore() {
         }),
       );
     },
-    nextNumber: `D-${placed.length + 1}`,
+    nextSequence: placed.length + 1,
     setFavorites: (id: string, ids: string[]) => setFavorites({ ...favorites, [id]: ids }),
   };
 }
 
 export type CheckoutInput = Pick<
   OrderRequest,
-  "requestId" | "paymentMethod" | "deliveryAddress" | "notes"
+  "requestId" | "paymentMethod" | "deliveryAddress" | "notes" | "customerName" | "customerPhone"
 >;
 
 function useStoreValue() {
@@ -219,6 +222,7 @@ function useStoreValue() {
   const session = useLiveSession();
   const [cart, setCart] = useStored("cart", EMPTY_CART);
   const [cartOpen, setCartOpen] = useState(false);
+  const [myOrders, setMyOrders] = useStored(MY_ORDERS_KEY, NO_SAVED_ORDERS);
 
   const catalog: Catalog & {
     status: "loading" | "ready" | "error";
@@ -266,7 +270,7 @@ function useStoreValue() {
   }
 
   async function placeOrder(input: CheckoutInput): Promise<Order> {
-    if (!user) throw new Error("Inicia sesión para confirmar el pedido.");
+    const account = user?.role === "wholesale" ? user : null;
     if (settings.maintenance) throw new Error("La tienda está en mantenimiento.");
 
     if (!isFirebaseConfigured) {
@@ -274,15 +278,15 @@ function useStoreValue() {
       const now = Date.now();
       const order: Order = {
         id: input.requestId,
-        number: demo.nextNumber,
-        customerId: user.id,
-        customerName: user.businessName || user.displayName,
-        ...(user.phone && { customerPhone: user.phone }),
-        customerType: user.role === "wholesale" ? "wholesale" : "retail",
+        number: orderNumber(new Date(now).getFullYear(), demo.nextSequence),
+        customerId: account?.id ?? GUEST_ID,
+        customerName: account ? account.businessName || account.displayName : input.customerName!,
+        customerPhone: account?.phone ?? input.customerPhone,
+        customerType: account ? "wholesale" : "guest",
         priceTier: quote.tier,
         status: "pending",
         lines: quote.lines,
-        totals: quote.totals,
+        totals: deliveryTotals(quote.totals, input.deliveryAddress),
         paymentMethod: input.paymentMethod,
         deliveryAddress: input.deliveryAddress,
         notes: input.notes,
@@ -290,20 +294,23 @@ function useStoreValue() {
         updatedAt: now,
       };
       demo.addOrder(order);
+      setMyOrders(rememberOrder(myOrders, order));
       setCart(EMPTY_CART);
       return order;
     }
 
-    const token = await getFirebase().auth.currentUser?.getIdToken();
+    const token = account ? await getFirebase().auth.currentUser?.getIdToken() : null;
     const response = await fetch("/api/orders", {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-      body: JSON.stringify({ ...input, items: cart, expectedTotal: quote.totals.total }),
+      headers: { "content-type": "application/json", ...(token && { authorization: `Bearer ${token}` }) },
+      body: JSON.stringify({ ...input, items: cart, expectedTotal: deliveryTotals(quote.totals, input.deliveryAddress).total }),
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error ?? "No se pudo crear el pedido.");
+    const order = data.order as Order;
+    setMyOrders(rememberOrder(myOrders, order));
     setCart(EMPTY_CART);
-    return data.order as Order;
+    return order;
   }
 
   return {
@@ -339,7 +346,14 @@ function useStoreValue() {
 const StoreContext = createContext<ReturnType<typeof useStoreValue> | null>(null);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  return <StoreContext value={useStoreValue()}>{children}</StoreContext>;
+  const value = useStoreValue();
+  const { siteTitle, businessName, iconUrl } = value.settings;
+  return (
+    <StoreContext value={value}>
+      <SiteBranding title={siteTitle || businessName} iconUrl={iconUrl} />
+      {children}
+    </StoreContext>
+  );
 }
 
 type Store = ReturnType<typeof useStoreValue>;

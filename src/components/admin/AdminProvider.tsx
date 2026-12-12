@@ -17,6 +17,7 @@ import {
   type Query,
 } from "firebase/firestore";
 import { createContext, use, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useWholesaleRequests } from "./useWholesaleRequests";
 import { useStore } from "@/components/store/StoreProvider";
 import { seedProducts, seedSettings } from "@/data/catalog";
 import { buildSeedOrders } from "@/data/orders";
@@ -173,6 +174,7 @@ function useAdminValue() {
   const live = useLiveData(user?.role);
   const [storedCategories, setCategories] = useStored(DEMO_KEYS.categories, NO_CATEGORIES);
   const data = isDemo ? demo : live;
+  const wholesale = useWholesaleRequests(user?.role === "admin", authFetch);
   const [, setDemoSettings] = useStored(DEMO_KEYS.settings, NO_SETTINGS);
   const allCategories = isDemo
     ? [...demoCategories(storedCategories)].sort((a, b) => a.sortOrder - b.sortOrder)
@@ -428,6 +430,7 @@ function useAdminValue() {
     setStock,
     saveStaff,
     loadSeedInventory,
+    ...wholesale,
   };
 }
 

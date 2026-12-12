@@ -109,6 +109,7 @@ function Menu({ onNavigate }: { onNavigate?: () => void }) {
   const path = usePathname();
   const { user, logout } = useStore();
   const pending = usePending();
+  const { requests } = useAdmin();
   if (!user || !isStaffRole(user.role)) return null;
   const active = sectionOf(path);
   const item =
@@ -123,6 +124,9 @@ function Menu({ onNavigate }: { onNavigate?: () => void }) {
             <Link key={id} href={href} onClick={onNavigate} aria-current={active === id ? "page" : undefined} className={item}>
               <Icon size={20} />
               <span className="flex-1">{label}</span>
+              {id === "customers" && requests.length > 0 && (
+                <span aria-label={`${requests.length} solicitudes`} className="rounded-full bg-danger px-1.5 text-[11px] leading-5 font-semibold text-white tabular-nums">{requests.length}</span>
+              )}
               {id === "orders" && pending > 0 && (
                 <span aria-label={`${pending} pendientes`} className="rounded-full bg-danger px-1.5 text-[11px] leading-5 font-semibold text-white tabular-nums">{pending}</span>
               )}

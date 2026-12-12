@@ -14,11 +14,13 @@ export const PRICE_TIERS = [1, 2, 3, 4, 5] as const;
 export type PriceTier = (typeof PRICE_TIERS)[number];
 
 export type StaffRole = "admin" | "picker" | "catalog";
-export type CustomerType = "retail" | "wholesale";
-export type UserRole = StaffRole | CustomerType;
+export type AccountRole = "retail" | "wholesale";
+/** En un pedido, "guest" es una compra sin cuenta. */
+export type CustomerType = AccountRole | "guest";
+export type UserRole = StaffRole | AccountRole;
 export type AccountStatus = "active" | "suspended";
 
-export type PaymentMethod = "transfer" | "cash_on_delivery" | "external_gateway";
+export type PaymentMethod = "transfer" | "cash_on_delivery" | "card_on_delivery" | "external_gateway";
 export type PaymentTerms = "prepaid" | "net_7" | "net_15" | "net_30";
 
 /** Descuento (%) de cada nivel. */
@@ -155,6 +157,10 @@ export interface OrderTotals {
   subtotal: Cents;
   shipping: Cents;
   total: Cents;
+  /** Impuesto sobre los productos; ausente si la tienda no cobra. */
+  tax?: Cents;
+  /** true: ya estaba dentro de los precios y no se suma al total. */
+  taxIncluded?: boolean;
 }
 
 /** eanIndex/{ean13} (solo admin): garantiza que el código no se repita. */
@@ -209,6 +215,13 @@ export interface OrderCost {
 /** settings/store (lectura pública) */
 export interface StoreSettings {
   businessName: string;
+  /** Título de la pestaña; vacío = el nombre del comercio. */
+  siteTitle?: string;
+  /** Icono cuadrado: cabecera y pestaña. */
+  iconUrl?: string;
+  /** Logo horizontal y si la cabecera lo muestra en lugar del icono y el título. */
+  logoUrl?: string;
+  headerStyle?: "name" | "logo";
   phone: string;
   address: string;
   /** Código ISO 4217. */
@@ -216,6 +229,9 @@ export interface StoreSettings {
   /** Etiqueta BCP 47 para formatear importes y fechas. */
   locale: string;
   shippingFee: Cents;
+  /** Impuesto (%) sobre los productos; 0 o ausente = sin impuesto. */
+  taxPercent?: number;
+  taxIncluded?: boolean;
   wholesaleMinimumOrder: Cents;
   tierDiscounts: TierDiscounts;
   paymentMethods: Record<PaymentMethod, boolean>;

@@ -1,6 +1,7 @@
 /** Validación del cuerpo de POST /api/orders. No se fía de nada del cliente. */
 import type { Cents, PaymentMethod } from "../types";
 import { MAX_LINE_QUANTITY } from "./cart";
+import { PAYMENT_METHODS } from "./payments";
 import type { CartItem } from "./pricing";
 
 export interface OrderRequest {
@@ -12,15 +13,17 @@ export interface OrderRequest {
   notes: string;
   /** Total que vio el cliente; si el real difiere, se le pide revisar. */
   expectedTotal: Cents;
+  /** Obligatorios sin cuenta mayorista. */
+  customerName?: string;
+  customerPhone?: string;
 }
 
-const PAYMENT_METHODS: PaymentMethod[] = ["transfer", "cash_on_delivery", "external_gateway"];
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_LINES = 100;
 
 export function parseOrderRequest(body: unknown): OrderRequest | null {
   if (typeof body !== "object" || body === null) return null;
-  const { requestId, items, paymentMethod, deliveryAddress, notes, expectedTotal } =
+  const { requestId, items, paymentMethod, deliveryAddress, notes, expectedTotal, customerName, customerPhone } =
     body as Record<string, unknown>;
 
   if (typeof requestId !== "string" || !/^[A-Za-z0-9-]{8,64}$/.test(requestId)) return null;
@@ -31,6 +34,10 @@ export function parseOrderRequest(body: unknown): OrderRequest | null {
 
   const address = deliveryAddress.trim();
   if (!address || address.length > 300 || notes.length > 500) return null;
+
+  const name = typeof customerName === "string" ? customerName.trim() : "";
+  if (name.length > 120) return null;
+  if (customerPhone !== undefined && (typeof customerPhone !== "string" || !/^\+\d{8,15}$/.test(customerPhone))) return null;
 
   const parsed: CartItem[] = [];
   for (const item of items) {
@@ -43,6 +50,8 @@ export function parseOrderRequest(body: unknown): OrderRequest | null {
 
   return {
     requestId,
+    ...(name && { customerName: name }),
+    ...(customerPhone && { customerPhone: customerPhone as string }),
     items: parsed,
     paymentMethod: paymentMethod as PaymentMethod,
     deliveryAddress: address,

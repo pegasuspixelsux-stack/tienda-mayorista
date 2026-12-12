@@ -36,24 +36,8 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if isOwner(uid) || isAdmin();
 
-      // Registro propio: siempre como minorista, nivel 1 y sin crédito.
-      allow create: if isAdmin() || (
-        isOwner(uid)
-        && request.resource.data.keys().hasOnly([
-          'id', 'role', 'status', 'priceTier', 'displayName', 'businessName', 'email',
-          'phone', 'address', 'paymentTerms', 'creditLimit', 'favoriteProductIds', 'createdAt'
-        ])
-        && request.resource.data.id == uid
-        && request.resource.data.role == 'retail'
-        && request.resource.data.status == 'active'
-        && request.resource.data.priceTier == 1
-        && request.resource.data.paymentTerms == 'prepaid'
-        && request.resource.data.creditLimit == 0
-        && (!('email' in request.resource.data)
-            || request.resource.data.email == request.auth.token.email)
-        && (!('phone' in request.resource.data)
-            || request.resource.data.phone == request.auth.token.phone_number)
-      );
+      // No hay registro público: las cuentas las crea un administrador.
+      allow create: if isAdmin();
 
       // El cliente no puede cambiar rol, nivel, estado ni condiciones de pago.
       allow update: if isAdmin() || (
@@ -68,6 +52,11 @@ service cloud.firestore {
       );
 
       allow delete: if isAdmin();
+    }
+
+    // Solicitudes mayoristas: entran y se gestionan solo por el backend.
+    match /wholesale_requests/{phone} {
+      allow read, write: if false;
     }
 
     // Hash de PIN: nunca accesible desde el navegador, ni para el admin.

@@ -107,7 +107,7 @@ describe("ajustes", () => {
       { shippingFee: "-1" },
       { tierDiscounts: { ...form.tierDiscounts, 3: "120" } },
       { tierDiscounts: { ...form.tierDiscounts, 3: "" } },
-      { paymentMethods: { transfer: false, cash_on_delivery: false, external_gateway: false } },
+      { paymentMethods: { transfer: false, cash_on_delivery: false, card_on_delivery: false, external_gateway: false } },
       { currency: "JPY" },
       { whatsappTemplate: "" },
     ];

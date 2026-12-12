@@ -19,8 +19,9 @@ export function QuickCards({ onFilter, onScan }: { onFilter: (id: string) => voi
   const category = topCategory(products, categories);
   const popular = category ? bestSellers(products, category.id) : [];
   // Sin historial ni favoritos la tarjeta muestra surtido, no un hueco.
-  const suggested = products.filter((p) => p.imageUrls.length > 0).slice(-4);
-  const express = products.filter((p) => p.imageUrls.length > 0).slice(-6, -4);
+  const pictured = products.filter((p) => p.imageUrls.length > 0);
+  const suggested = (pictured.length ? pictured : products).slice(-4);
+  const express = pictured.slice(-6, -4);
 
   return (
     <div className={`${carousel} relative z-10 -mx-4 -mt-8 scroll-px-4 px-4 pb-2 md:mx-0 md:grid md:grid-cols-4 md:overflow-visible md:px-4`}>

@@ -1,6 +1,6 @@
 /** Validación del alta y edición de clientes (navegador y servidor). */
 import { PRICE_TIERS } from "../types";
-import type { AccountStatus, Cents, CustomerType, PaymentTerms, PriceTier } from "../types";
+import type { AccountRole, AccountStatus, Cents, PaymentTerms, PriceTier } from "../types";
 import { PIN_PATTERN } from "./pin-policy";
 
 export interface CustomerInput {
@@ -11,7 +11,7 @@ export interface CustomerInput {
   phone: string;
   email: string;
   address: string;
-  role: CustomerType;
+  role: AccountRole;
   priceTier: PriceTier;
   paymentTerms: PaymentTerms;
   creditLimit: Cents;
@@ -42,7 +42,7 @@ export function parseCustomer(body: unknown): CustomerInput | null {
   const email = text("email")?.toLowerCase();
   const address = text("address");
   const pin = data.pin === undefined || data.pin === "" ? undefined : String(data.pin);
-  const role = data.role as CustomerType;
+  const role = data.role as AccountRole;
   const priceTier = data.priceTier as PriceTier;
   const paymentTerms = data.paymentTerms as PaymentTerms;
   const status = data.status as AccountStatus;

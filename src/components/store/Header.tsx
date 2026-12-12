@@ -1,6 +1,7 @@
 "use client";
 
 /** Fila 1: marca, buscador con escáner y carrito. Fila 2: estado del cliente. */
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CartIcon, TruckIcon, UserIcon } from "@/components/Icons";
@@ -26,11 +27,21 @@ export function Header() {
       <div className="mx-auto max-w-6xl px-3 py-2 md:px-4">
         <div className="flex items-center gap-2">
           <Link href="/" aria-label={`${settings.businessName}: inicio`} className="flex min-h-11 shrink-0 items-center gap-2">
-            <span aria-hidden className="flex size-9 items-center justify-center rounded-xl bg-ink text-sm font-semibold text-white">{initials}</span>
-            <span className="hidden font-semibold whitespace-nowrap md:block">{settings.businessName}</span>
+            {settings.headerStyle === "logo" && settings.logoUrl ? (
+              <Image src={settings.logoUrl} alt="" width={144} height={36} unoptimized className="h-9 w-auto max-w-28 object-contain md:max-w-44" />
+            ) : (
+              <>
+            {settings.iconUrl ? (
+              <Image src={settings.iconUrl} alt="" width={36} height={36} unoptimized className="size-9 rounded-xl object-cover" />
+            ) : (
+              <span aria-hidden className="flex size-9 items-center justify-center rounded-xl bg-ink text-sm font-semibold text-white">{initials}</span>
+            )}
+            <span className="hidden font-semibold whitespace-nowrap md:block">{settings.siteTitle || settings.businessName}</span>
+              </>
+            )}
           </Link>
           <SearchBox />
-          <Link href="/cuenta" className="btn-icon max-md:hidden" aria-label="Mi cuenta">
+          <Link href={user ? "/cuenta" : "/acceso"} className="btn-icon max-md:hidden" aria-label={user ? "Mi cuenta" : "Acceso mayorista"}>
             <UserIcon />
           </Link>
           <button type="button" className="btn-icon relative" aria-label={`Abrir carrito, ${cartCount} artículos`} onClick={() => setCartOpen(true)}>
@@ -49,7 +60,7 @@ export function Header() {
             <Link href={user ? "/cuenta" : "/acceso"} className="flex min-h-8 min-w-0 items-center gap-1 font-medium">
               <span className="truncate">
                 {user?.status === "suspended" ? "Cuenta suspendida · Precios Minorista" : "Precios Minorista · "}
-                {user?.status !== "suspended" && <span className="text-accent">Acceso Mayorista con PIN</span>}
+                {user?.status !== "suspended" && <span className="text-accent">Acceso / Solicitar cuenta mayorista</span>}
               </span>
             </Link>
           )}

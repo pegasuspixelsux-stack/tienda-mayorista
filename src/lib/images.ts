@@ -25,6 +25,20 @@ export async function toSquareImage(source: Blob, max = 1000): Promise<Blob> {
   return result;
 }
 
+/** Logo: conserva su proporción y la transparencia. */
+export async function toLogoImage(source: Blob, max = 600): Promise<Blob> {
+  const bitmap = await createImageBitmap(source);
+  const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const result = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.9));
+  if (!result) throw new Error("No se pudo procesar la imagen.");
+  return result;
+}
+
 const toDataUrl = (blob: Blob) =>
   new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -42,16 +56,16 @@ type AuthFetch = (url: string) => Promise<Response>;
 export async function storeImage(
   source: Blob,
   name: string,
-  { isDemo, authFetch }: { isDemo: boolean; authFetch: AuthFetch },
+  { isDemo, authFetch, logo = false }: { isDemo: boolean; authFetch: AuthFetch; logo?: boolean },
 ): Promise<string> {
-  if (isDemo) return toDataUrl(await toSquareImage(source, 500));
+  if (isDemo) return toDataUrl(logo ? await toLogoImage(source) : await toSquareImage(source, 500));
 
-  const image = await toSquareImage(source);
+  const image = logo ? await toLogoImage(source) : await toSquareImage(source);
   const auth = await authFetch("/api/admin/imagekit-auth");
   const credentials = await auth.json();
   if (!auth.ok) throw new Error(credentials.error);
 
-  const extension = image.type === "image/webp" ? "webp" : "jpg";
+  const extension = image.type.split("/")[1] === "jpeg" ? "jpg" : image.type.split("/")[1];
   const form = new FormData();
   form.set("file", image);
   form.set("fileName", `${name.replace(/[^A-Za-z0-9_-]/g, "-")}.${extension}`);

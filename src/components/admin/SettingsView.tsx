@@ -1,16 +1,19 @@
 "use client";
 
 /** Datos del comercio, envíos, niveles de precio, pagos y WhatsApp. */
+import Image from "next/image";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useStore } from "@/components/store/StoreProvider";
+import { storeImage } from "@/lib/images";
 import { whatsappUrl } from "@/lib/orders-admin";
 import { CURRENCIES, parseSettings, toSettingsForm, type SettingsForm } from "@/lib/settings";
 import type { Order, PaymentMethod, StoreSettings } from "@/types";
-import { useAdmin } from "./AdminProvider";
+import { authFetch, useAdmin } from "./AdminProvider";
 
 const PAYMENTS: [PaymentMethod, string, string?][] = [
   ["transfer", "Transferencia"],
   ["cash_on_delivery", "Pago contra entrega"],
+  ["card_on_delivery", "Tarjeta / POS en la entrega"],
   ["external_gateway", "Pasarela externa", "Solo se registra la elección: el cobro se hace por fuera, no hay integración."],
 ];
 const message = (error: unknown) => (error instanceof Error ? error.message : "No se pudo guardar.");
@@ -35,6 +38,23 @@ function SettingsEditor({ initial }: { initial: StoreSettings }) {
   const [form, setForm] = useState<SettingsForm>(() => toSettingsForm(initial));
   const [notice, setNotice] = useState<Notice>(null);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const { isDemo } = useStore();
+
+  async function upload(field: "iconUrl" | "logoUrl", file: File | undefined) {
+    if (!file) return;
+    setUploading(true);
+    setNotice(null);
+    try {
+      const logo = field === "logoUrl";
+      const url = await storeImage(file, logo ? "logo-tienda" : "icono-tienda", { isDemo, authFetch, logo });
+      update({ [field]: url, ...(logo && { headerStyle: "logo" as const }) });
+    } catch (error) {
+      setNotice({ ok: false, text: message(error) });
+    } finally {
+      setUploading(false);
+    }
+  }
 
   function update(change: Partial<SettingsForm>) {
     setForm((current) => ({ ...current, ...change }));
@@ -68,7 +88,7 @@ function SettingsEditor({ initial }: { initial: StoreSettings }) {
     totals: { total: 17387 }, status: "en_route",
   } as Order;
   const link = "settings" in preview ? whatsappUrl(sample, preview.settings) : null;
-  const text = (key: "alertsPhone" | "businessName" | "phone" | "address" | "shippingFee" | "wholesaleMinimumOrder", label: string, mode?: "tel" | "decimal") => (
+  const text = (key: "alertsPhone" | "siteTitle" | "businessName" | "phone" | "address" | "shippingFee" | "taxPercent" | "wholesaleMinimumOrder", label: string, mode?: "tel" | "decimal") => (
     <label className="block text-sm font-medium">
       {label}
       <input className="field mt-1 w-full tabular-nums" inputMode={mode} value={form[key]} onChange={(e) => update({ [key]: e.target.value })} />
@@ -87,6 +107,22 @@ function SettingsEditor({ initial }: { initial: StoreSettings }) {
       </Group>
       <Group title="Datos del comercio">
         {text("businessName", "Nombre")}
+        {text("siteTitle", "Título de la pestaña (vacío = el nombre)")}
+        <ImageField label="Icono (cuadrado): pestaña y cabecera" url={form.iconUrl} busy={uploading}
+          onPick={(file) => void upload("iconUrl", file)} onRemove={() => update({ iconUrl: "" })} />
+        <ImageField label="Logo (horizontal)" url={form.logoUrl} busy={uploading}
+          onPick={(file) => void upload("logoUrl", file)} onRemove={() => update({ logoUrl: "", headerStyle: "name" })} />
+        <fieldset className="text-sm font-medium">
+          <legend>La cabecera muestra</legend>
+          {([["name", "Icono y título"], ["logo", "Logo"]] as const).map(([value, label]) => (
+            <label key={value} className="mr-5 inline-flex min-h-11 items-center gap-2">
+              <input type="radio" name="headerStyle" className="size-5 accent-accent" checked={form.headerStyle === value}
+                disabled={value === "logo" && !form.logoUrl} onChange={() => update({ headerStyle: value })} />
+              {label}
+            </label>
+          ))}
+          <p className="text-xs font-normal text-muted">Sube las imágenes y después pulsa Guardar.</p>
+        </fieldset>
         {text("phone", "Teléfono", "tel")}
         {text("address", "Dirección")}
         <label className="block text-sm font-medium">
@@ -109,8 +145,13 @@ function SettingsEditor({ initial }: { initial: StoreSettings }) {
         </label>
       </Group>
 
-      <Group title="Envíos y mínimos">
-        {text("shippingFee", "Costo de envío", "decimal")}
+      <Group title="Envíos, impuesto y mínimos">
+        {text("shippingFee", "Costo de envío (0 = gratis; el retiro en local no paga)", "decimal")}
+        {text("taxPercent", "Impuesto sobre los productos, % (0 = sin impuesto)", "decimal")}
+        <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
+          <input type="checkbox" className="size-5 accent-accent" checked={form.taxIncluded} onChange={(e) => update({ taxIncluded: e.target.checked })} />
+          Los precios ya incluyen el impuesto
+        </label>
         {text("wholesaleMinimumOrder", "Pedido mínimo mayorista", "decimal")}
       </Group>
 
@@ -157,4 +198,25 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 function Status({ notice }: { notice: Notice }) {
   if (!notice) return null;
   return <p role="status" className={`text-sm font-medium ${notice.ok ? "text-success" : "text-danger"}`}>{notice.text}</p>;
+}
+
+function ImageField({ label, url, busy, onPick, onRemove }: {
+  label: string;
+  url: string;
+  busy: boolean;
+  onPick: (file: File | undefined) => void;
+  onRemove: () => void;
+}) {
+  return (
+    <div className="text-sm font-medium">
+      {label}
+      <div className="mt-1 flex flex-wrap items-center gap-3">
+        {url && <Image src={url} alt="" width={160} height={48} unoptimized className="h-12 w-auto max-w-40 rounded-lg border border-hairline object-contain" />}
+        <input type="file" accept="image/*" aria-label={label} disabled={busy}
+          className="min-w-0 flex-1 text-sm file:mr-3 file:min-h-11 file:rounded-full file:border-0 file:bg-surface file:px-4 file:font-semibold"
+          onChange={(e) => { onPick(e.target.files?.[0]); e.target.value = ""; }} />
+        {url && <button type="button" className="btn-secondary" onClick={onRemove}>Quitar</button>}
+      </div>
+    </div>
+  );
 }

@@ -32,10 +32,11 @@ export function Footer() {
           <Link href="/categorias" className={itemClass}>Todas las Categorías</Link>
         </Column>
         <Column title="Mi Cuenta">
-          <Link href="/cuenta#pedidos" className={itemClass}>Mis Pedidos</Link>
+          <Link href="/pedido" className={itemClass}>Seguir mi pedido</Link>
           <Link href="/cuenta#favoritos" className={itemClass}>Listas de Favoritos</Link>
           <button type="button" className={itemClass} onClick={() => setScan({ open: true })}>Escáner Rápido EAN-13</button>
           <Link href="/acceso" className={itemClass}>Acceso Mayorista (PIN)</Link>
+          <Link href="/acceso?tab=solicitar" className={itemClass}>Solicitar Cuenta Mayorista</Link>
         </Column>
         <Column title="Atención y Pedidos">
           <Link href="/ayuda#horarios" className={itemClass}>Horarios de entrega</Link>

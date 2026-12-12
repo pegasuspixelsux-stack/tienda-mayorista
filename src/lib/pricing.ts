@@ -137,7 +137,7 @@ export interface QuoteInput extends PricingContext {
   items: readonly CartItem[];
   products: readonly Product[];
   customer: (PricingCustomer & Pick<UserProfile, "role">) | null;
-  settings: Pick<StoreSettings, "tierDiscounts" | "shippingFee" | "wholesaleMinimumOrder">;
+  settings: Pick<StoreSettings, "tierDiscounts" | "shippingFee" | "wholesaleMinimumOrder" | "taxPercent" | "taxIncluded">;
 }
 
 export function quoteOrder(input: QuoteInput): Quote {
@@ -190,6 +190,10 @@ export function quoteOrder(input: QuoteInput): Quote {
   const subtotal = lines.reduce((sum, l) => sum + l.lineTotal, 0);
   const shipping = lines.length > 0 ? settings.shippingFee : 0;
 
+  const rate = settings.taxPercent ?? 0;
+  const included = settings.taxIncluded ?? false;
+  const tax = Math.round((subtotal * rate) / (included ? 100 + rate : 100));
+
   if (
     customer?.role === "wholesale" &&
     lines.length > 0 &&
@@ -210,7 +214,8 @@ export function quoteOrder(input: QuoteInput): Quote {
       savings: listSubtotal - subtotal,
       subtotal,
       shipping,
-      total: subtotal + shipping,
+      total: subtotal + shipping + (included ? 0 : tax),
+      ...(rate > 0 && { tax, taxIncluded: included }),
     },
     issues,
   };

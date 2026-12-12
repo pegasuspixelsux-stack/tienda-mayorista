@@ -22,8 +22,11 @@ export function AccountView() {
   if (!user) {
     return (
       <div className="py-10 text-center">
-        <p className="text-muted">Entra para ver tus pedidos y tu precio.</p>
-        <Link href="/acceso" className="btn-primary mt-3">Entrar o crear cuenta</Link>
+        <p className="text-muted">Para comprar no necesitas cuenta.</p>
+        <div className="mt-3 flex flex-col items-center gap-2">
+          <Link href="/pedido" className="btn-primary">Seguir mi pedido</Link>
+          <Link href="/acceso" className="btn-secondary">Acceso / Solicitar cuenta mayorista</Link>
+        </div>
       </div>
     );
   }

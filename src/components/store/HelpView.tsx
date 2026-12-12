@@ -8,6 +8,7 @@ import { useStore } from "./StoreProvider";
 const METHODS: Record<PaymentMethod, string> = {
   transfer: "transferencia",
   cash_on_delivery: "pago contra entrega",
+  card_on_delivery: "tarjeta en la entrega",
   external_gateway: "pasarela externa",
 };
 
@@ -28,6 +29,9 @@ export function HelpView() {
         <h2 className="text-lg font-semibold">Condiciones de compra</h2>
         <ul className="mt-1 list-disc pl-5 text-sm">
           <li>Envío: {settings.shippingFee > 0 ? formatMoney(settings.shippingFee, settings) : "gratis"}.</li>
+          {Boolean(settings.taxPercent) && (
+            <li>Impuesto: {settings.taxPercent}% {settings.taxIncluded ? "incluido en los precios" : "sobre los productos"}.</li>
+          )}
           <li>Pedido mínimo mayorista: {formatMoney(settings.wholesaleMinimumOrder, settings)}.</li>
           <li>Medios de pago: {methods.join(", ")}.</li>
         </ul>

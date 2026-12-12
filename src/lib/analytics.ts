@@ -1,6 +1,6 @@
 /** Indicadores y alertas del panel: reglas deterministas sobre pedidos y catálogo. */
 import { PRICE_TIERS } from "../types";
-import type { Cents, CustomerType, EpochMs, Order, PriceTier, Product, UserProfile } from "../types";
+import type { Cents, AccountRole, EpochMs, Order, PriceTier, Product, UserProfile } from "../types";
 
 const DAY = 86_400_000;
 
@@ -59,7 +59,7 @@ export function salesSummary(
   currentCosts: Record<string, Cents>,
 ) {
   const counted = valid(orders);
-  const bySegment: Record<CustomerType, Cents> = { wholesale: 0, retail: 0 };
+  const bySegment: Record<AccountRole, Cents> = { wholesale: 0, retail: 0 };
   const byTier = Object.fromEntries(PRICE_TIERS.map((t) => [t, 0])) as Record<PriceTier, Cents>;
   let sales = 0;
   let costed = 0;
@@ -71,7 +71,7 @@ export function salesSummary(
     sales += order.totals.subtotal;
     savings += order.totals.savings ?? 0;
     units += order.lines.reduce((sum, l) => sum + l.quantity, 0);
-    bySegment[order.customerType] += order.totals.subtotal;
+    bySegment[order.customerType === "wholesale" ? "wholesale" : "retail"] += order.totals.subtotal;
     byTier[order.priceTier] += order.totals.subtotal;
     for (const line of order.lines) {
       const cost = orderCosts[order.id]?.[line.productId] || currentCosts[line.productId];

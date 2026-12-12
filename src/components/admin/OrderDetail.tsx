@@ -8,6 +8,8 @@ import { BarcodeEAN13 } from "@/components/BarcodeEAN13";
 import { BarcodeScanner } from "@/components/BarcodeScanner";
 import { ChatIcon, CheckIcon, ChevronLeftIcon, DownloadIcon, PrinterIcon, ScanIcon } from "@/components/Icons";
 import { ORDER_STATUSES, whatsappUrl } from "@/lib/orders-admin";
+import { taxLabel } from "@/lib/order-number";
+import { PAYMENT_LABELS } from "@/lib/payments";
 import { formatMoney } from "@/lib/pricing";
 import { ORDER_STATUS_LABELS, type Order, type OrderStatus } from "@/types";
 import { useAdmin } from "./AdminProvider";
@@ -83,7 +85,7 @@ function Detail({ order, settings, setOrderStatus }: {
         <h1 className="text-2xl font-semibold tabular-nums">Pedido {order.number}</h1>
         <p className="text-sm">{order.customerName}{order.customerPhone && ` · ${order.customerPhone}`}</p>
         <p className="text-sm text-muted">
-          {new Intl.DateTimeFormat(settings.locale, { dateStyle: "medium", timeStyle: "short" }).format(order.createdAt)} · {order.deliveryAddress}
+          {new Intl.DateTimeFormat(settings.locale, { dateStyle: "medium", timeStyle: "short" }).format(order.createdAt)} · {order.deliveryAddress} · {PAYMENT_LABELS[order.paymentMethod]}
         </p>
         {order.notes && <p className="text-sm font-medium">Notas: {order.notes}</p>}
       </header>
@@ -145,7 +147,7 @@ function Detail({ order, settings, setOrderStatus }: {
           ))}
         </ul>
         <dl className="mt-3 space-y-1 border-t border-hairline pt-3 text-sm tabular-nums">
-          {([["Precio de lista", order.totals.listSubtotal], ["Ahorro por nivel", -order.totals.savings], ["Envío", order.totals.shipping], ["Total", order.totals.total]] as const).map(([label, value]) => (
+          {([["Precio de lista", order.totals.listSubtotal], ["Ahorro por nivel", -order.totals.savings], ["Envío", order.totals.shipping], ...(order.totals.tax !== undefined ? [[taxLabel(order.totals.taxIncluded), order.totals.tax] as const] : []), ["Total", order.totals.total]] as const).map(([label, value]) => (
             <div key={label} className={`flex justify-between ${label === "Total" ? "text-base font-semibold" : ""}`}>
               <dt>{label}</dt><dd>{money(value)}</dd>
             </div>

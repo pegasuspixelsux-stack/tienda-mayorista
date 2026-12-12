@@ -7,18 +7,23 @@ import { parseCustomer, PAYMENT_TERMS_LABELS } from "@/lib/customer-request";
 import { normalizePhone } from "@/lib/phone";
 import { formatMoney } from "@/lib/pricing";
 import { tierName } from "@/lib/tiers";
-import { PRICE_TIERS, type CustomerType, type UserProfile } from "@/types";
+import { PRICE_TIERS, type AccountRole, type UserProfile } from "@/types";
 import { useAdmin } from "./AdminProvider";
+import { RequestsInbox } from "./RequestsInbox";
 
 export function CustomersView() {
-  const { users, settings } = useAdmin();
-  const [role, setRole] = useState<CustomerType>("wholesale");
+  const { users, settings, requests } = useAdmin();
+  // Si hay solicitudes esperando, se muestran primero.
+  const [chosen, setView] = useState<"requests" | "customers" | null>(null);
+  // La elección queda fija: al aprobar la última no se debe perder el PIN de la vista.
+  if (chosen === null && requests.length > 0) setView("requests");
+  const view = chosen ?? "customers";
   const [text, setText] = useState("");
   // null = cerrado; "new" = alta.
   const [editing, setEditing] = useState<UserProfile | "new" | null>(null);
   const query = text.trim().toLowerCase();
   const visible = users
-    .filter((u) => u.role === role)
+    .filter((u) => u.role === "wholesale")
     .filter((u) => !query || `${u.displayName} ${u.businessName ?? ""} ${u.phone ?? ""} ${u.email ?? ""}`.toLowerCase().includes(query))
     .sort((a, b) => (a.businessName ?? a.displayName).localeCompare(b.businessName ?? b.displayName, "es"));
   const date = new Intl.DateTimeFormat(settings.locale, { dateStyle: "medium" });
@@ -30,17 +35,17 @@ export function CustomersView() {
         <button type="button" className="btn-primary" onClick={() => setEditing("new")}><PlusIcon size={18} />Nuevo mayorista</button>
       </div>
       <div className="flex flex-wrap gap-2">
-        {(["wholesale", "retail"] as const).map((value) => (
-          <button key={value} type="button" aria-pressed={role === value} className="chip aria-pressed:bg-ink aria-pressed:text-white" onClick={() => setRole(value)}>
-            {value === "wholesale" ? "Mayoristas" : "Minoristas por aprobar"}
-          </button>
-        ))}
-        <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Nombre, teléfono o correo" aria-label="Buscar clientes" className="field min-w-0 flex-1" />
+        <button type="button" aria-pressed={view === "requests"} className="chip aria-pressed:bg-ink aria-pressed:text-white" onClick={() => setView("requests")}>
+          Solicitudes Pendientes{requests.length > 0 && ` (${requests.length})`}
+        </button>
+        <button type="button" aria-pressed={view === "customers"} className="chip aria-pressed:bg-ink aria-pressed:text-white" onClick={() => setView("customers")}>
+          Mayoristas
+        </button>
       </div>
+      {view === "requests" ? <RequestsInbox /> : (
+      <>
+      <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Nombre, teléfono o correo" aria-label="Buscar clientes" className="field w-full" />
       <ul className="overflow-hidden rounded-card border border-hairline">
-        {role === "retail" && visible.length > 0 && (
-          <li className="border-b border-hairline bg-surface px-4 py-2 text-xs text-muted">Abre una cuenta y cambia el tipo a Mayorista para aprobarla.</li>
-        )}
         {visible.map((user) => (
           <li key={user.id} className="border-b border-hairline last:border-0">
             <button type="button" className="flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left" onClick={() => setEditing(user)}>
@@ -65,6 +70,8 @@ export function CustomersView() {
         ))}
         {visible.length === 0 && <li className="p-6 text-center text-muted">Sin clientes.</li>}
       </ul>
+      </>
+      )}
       {editing && <CustomerDialog user={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
     </div>
   );
@@ -74,7 +81,7 @@ function CustomerDialog({ user, onClose }: { user?: UserProfile; onClose: () => 
   const { saveCustomer, settings, orders } = useAdmin();
   const own = user ? orders.filter((o) => o.customerId === user.id && o.status !== "cancelled") : [];
   const dialog = useRef<HTMLDialogElement>(null);
-  const [role, setRole] = useState<CustomerType>(user?.role === "retail" ? "retail" : "wholesale");
+  const role: AccountRole = "wholesale";
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -108,7 +115,7 @@ function CustomerDialog({ user, onClose }: { user?: UserProfile; onClose: () => 
       pin,
     });
     if (!input) {
-      return setError(role === "wholesale" ? "Un mayorista necesita nombre, teléfono y, al darlo de alta, PIN. Revisa también el correo." : "Revisa los datos.");
+      return setError("Un mayorista necesita nombre, teléfono y, al darlo de alta, PIN. Revisa también el correo.");
     }
 
     setBusy(true);
@@ -129,17 +136,9 @@ function CustomerDialog({ user, onClose }: { user?: UserProfile; onClose: () => 
         <button type="button" className="btn-icon" aria-label="Cerrar" onClick={onClose}><CloseIcon /></button>
       </div>
       <form onSubmit={submit} className="mt-2 space-y-3 text-sm font-medium">
-        {user && (
-          <label className="block">Tipo
-            <select className="field mt-1 w-full" value={role} onChange={(e) => setRole(e.target.value as CustomerType)}>
-              <option value="retail">Minorista</option>
-              <option value="wholesale">Mayorista</option>
-            </select>
-          </label>
-        )}
         <label className="block">Nombre de contacto<input name="displayName" required defaultValue={user?.displayName} className="field mt-1 w-full" /></label>
         <label className="block">Negocio<input name="businessName" defaultValue={user?.businessName} className="field mt-1 w-full" /></label>
-        <label className="block">Teléfono<input name="phone" type="tel" required={role === "wholesale"} defaultValue={user?.phone} className="field mt-1 w-full" /></label>
+        <label className="block">Teléfono<input name="phone" type="tel" required defaultValue={user?.phone} className="field mt-1 w-full" /></label>
         <label className="block">Correo (opcional)<input name="email" type="email" defaultValue={user?.email} className="field mt-1 w-full" /></label>
         <label className="block">Dirección<input name="address" defaultValue={user?.address} className="field mt-1 w-full" /></label>
         <div className="grid grid-cols-2 gap-3">
@@ -163,12 +162,10 @@ function CustomerDialog({ user, onClose }: { user?: UserProfile; onClose: () => 
             <input name="creditLimit" inputMode="decimal" defaultValue={user ? (user.creditLimit / 100).toFixed(2) : ""} className="field mt-1 w-full" />
           </label>
         </div>
-        {role === "wholesale" && (
-          <label className="block">{user ? "Nuevo PIN (vacío = no cambiar)" : "PIN de 4 dígitos"}
+        <label className="block">{user ? "Nuevo PIN (vacío = no cambiar)" : "PIN de 4 dígitos"}
             <input name="pin" inputMode="numeric" maxLength={4} autoComplete="off" className="field mt-1 w-full tabular-nums" />
             {user && <span className="text-xs font-normal text-muted">Cambiar el PIN también desbloquea la cuenta.</span>}
           </label>
-        )}
         {error && <p role="alert" className="text-danger">{error}</p>}
         <button type="submit" className="btn-primary w-full" disabled={busy}>{busy ? "Guardando…" : "Guardar"}</button>
       </form>

@@ -1,9 +1,11 @@
 /**
  * Creación de pedidos. Recalcula todos los importes con datos de Firestore,
  * descuenta stock y guarda el costo, en una sola transacción.
+ * Sin sesión mayorista el pedido es de invitado, a precio de lista.
  */
 import { FieldValue } from "firebase-admin/firestore";
 import { adminAuth, adminDb, isAdminConfigured } from "@/lib/firebase-server/admin";
+import { deliveryTotals, GUEST_ID, MAX_GUEST_PENDING, orderNumber } from "@/lib/order-number";
 import { parseOrderRequest } from "@/lib/order-request";
 import { quoteOrder } from "@/lib/pricing";
 import type { Category, Order, Product, ProductCost, StoreSettings, UserProfile } from "@/types";
@@ -14,14 +16,14 @@ const fail = (status: number, error: string, extra: object = {}) =>
 export async function POST(request: Request) {
   if (!isAdminConfigured()) return fail(503, "Los pedidos no están configurados.");
 
+  let uid: string | null = null;
   const token = request.headers.get("authorization")?.match(/^Bearer (.+)$/)?.[1];
-  if (!token) return fail(401, "Inicia sesión para confirmar el pedido.");
-
-  let uid: string;
-  try {
-    uid = (await adminAuth().verifyIdToken(token, true)).uid;
-  } catch {
-    return fail(401, "Tu sesión expiró. Vuelve a iniciar sesión.");
+  if (token) {
+    try {
+      uid = (await adminAuth().verifyIdToken(token, true)).uid;
+    } catch {
+      return fail(401, "Tu sesión expiró. Vuelve a entrar con tu PIN.");
+    }
   }
 
   const input = parseOrderRequest(await request.json().catch(() => null));
@@ -29,28 +31,39 @@ export async function POST(request: Request) {
 
   try {
     const db = adminDb();
-    const orderRef = db.doc(`orders/${uid}_${input.requestId}`);
+    const orderRef = db.doc(`orders/${uid ?? GUEST_ID}_${input.requestId}`);
     const productIds = [...new Set(input.items.map((i) => i.productId))];
+    const year = new Date().getFullYear();
 
     return await db.runTransaction(async (tx) => {
       // Firestore exige todas las lecturas antes de la primera escritura.
       const previous = await tx.get(orderRef);
       if (previous.exists) return Response.json({ order: previous.data() });
 
-      const userRef = db.doc(`users/${uid}`);
-      const counterRef = db.doc("counters/orders");
-      const [userSnap, settingsSnap, counterSnap] = await tx.getAll(
-        userRef,
-        db.doc("settings/store"),
-        counterRef,
-      );
+      const counterRef = db.doc(`counters/orders-${year}`);
+      const [settingsSnap, counterSnap] = await tx.getAll(db.doc("settings/store"), counterRef);
+      const account = uid
+        ? ((await tx.get(db.doc(`users/${uid}`))).data() as UserProfile | undefined)
+        : undefined;
+      // Solo un mayorista compra con su cuenta; el resto es invitado.
+      const user = account?.role === "wholesale" ? account : null;
+      const phone = user?.phone ?? input.customerPhone;
+      const name = user ? user.businessName || user.displayName : input.customerName;
+      if (!name || !phone) return fail(400, "Faltan tu nombre y teléfono.");
+
+      const pending = user
+        ? 0
+        : (await tx.get(db.collection("orders").where("customerPhone", "==", phone)
+            .where("status", "==", "pending").limit(MAX_GUEST_PENDING))).size;
+      if (pending >= MAX_GUEST_PENDING) {
+        return fail(429, "Ya tienes varios pedidos pendientes. Contacta al comercio.");
+      }
+
       const productSnaps = await tx.getAll(...productIds.map((id) => db.doc(`products/${id}`)));
       const costSnaps = await tx.getAll(...productIds.map((id) => db.doc(`productCosts/${id}`)));
       const categorySnaps = await tx.get(db.collection("categories"));
 
-      const user = userSnap.data() as UserProfile | undefined;
       const settings = settingsSnap.data() as StoreSettings | undefined;
-      if (!user) return fail(403, "Tu cuenta no tiene perfil.");
       if (!settings) return fail(503, "La tienda no está configurada.");
       if (settings.maintenance) return fail(503, "La tienda está en mantenimiento.");
       if (!settings.paymentMethods[input.paymentMethod]) {
@@ -71,23 +84,24 @@ export async function POST(request: Request) {
           issues: quote.issues,
         });
       }
-      if (quote.totals.total !== input.expectedTotal) {
+      const totals = deliveryTotals(quote.totals, input.deliveryAddress);
+      if (totals.total !== input.expectedTotal) {
         return fail(409, "Los precios cambiaron. Revisa el total antes de confirmar.");
       }
 
       const now = Date.now();
-      const sequence = ((counterSnap.data()?.last as number | undefined) ?? 1000) + 1;
+      const sequence = ((counterSnap.data()?.last as number | undefined) ?? 0) + 1;
       const order: Order = {
         id: orderRef.id,
-        number: `P-${sequence}`,
-        customerId: uid,
-        customerName: user.businessName || user.displayName,
-        ...(user.phone && { customerPhone: user.phone }),
-        customerType: user.role === "wholesale" ? "wholesale" : "retail",
+        number: orderNumber(year, sequence),
+        customerId: user ? uid! : GUEST_ID,
+        customerName: name,
+        customerPhone: phone,
+        customerType: user ? "wholesale" : "guest",
         priceTier: quote.tier,
         status: "pending",
         lines: quote.lines,
-        totals: quote.totals,
+        totals,
         paymentMethod: input.paymentMethod,
         deliveryAddress: input.deliveryAddress,
         notes: input.notes,
@@ -117,7 +131,7 @@ export async function POST(request: Request) {
         });
       }
       tx.set(counterRef, { last: sequence });
-      tx.update(userRef, { lastOrderAt: now });
+      if (user) tx.update(db.doc(`users/${uid}`), { lastOrderAt: now });
 
       return Response.json({ order }, { status: 201 });
     });

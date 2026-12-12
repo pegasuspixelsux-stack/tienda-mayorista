@@ -44,7 +44,7 @@ const settings: StoreSettings = {
   shippingFee: 500,
   wholesaleMinimumOrder: 5000,
   tierDiscounts: DEFAULT_TIER_DISCOUNTS,
-  paymentMethods: { transfer: true, cash_on_delivery: true, external_gateway: false },
+  paymentMethods: { transfer: true, cash_on_delivery: true, card_on_delivery: false, external_gateway: false },
   whatsappTemplate: "",
 };
 

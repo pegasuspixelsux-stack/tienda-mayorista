@@ -42,7 +42,7 @@ export function OrdersList() {
         <select aria-label="Tipo de cliente" className="field" value={filters.customerType ?? ""}
           onChange={(e) => set({ customerType: e.target.value as OrderFilters["customerType"] })}>
           <option value="">Todos los clientes</option>
-          <option value="retail">Minorista</option>
+          <option value="guest">Invitado</option>
           <option value="wholesale">Mayorista</option>
         </select>
         <label className="flex items-center gap-1 text-sm">Desde
@@ -60,7 +60,7 @@ export function OrdersList() {
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium">{order.customerName}</span>
                 <span className="block text-xs text-muted tabular-nums">
-                  {order.number} · {date.format(order.createdAt)} · {order.customerType === "wholesale" ? `Mayorista N${order.priceTier}` : "Minorista"}
+                  {order.number} · {date.format(order.createdAt)} · {order.customerType === "wholesale" ? `Mayorista N${order.priceTier}` : order.customerType === "guest" ? "Invitado" : "Minorista"}
                 </span>
               </span>
               <span className="text-right">

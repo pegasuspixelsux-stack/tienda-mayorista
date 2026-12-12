@@ -27,7 +27,7 @@ export const seedSettings: StoreSettings = {
   shippingFee: 600,
   wholesaleMinimumOrder: 10_000,
   tierDiscounts: DEFAULT_TIER_DISCOUNTS,
-  paymentMethods: { transfer: true, cash_on_delivery: true, external_gateway: false },
+  paymentMethods: { transfer: true, cash_on_delivery: true, card_on_delivery: true, external_gateway: false },
   whatsappTemplate: "Hola {cliente}, tu pedido {pedido} por {total} está: {estado}.",
 };
 

@@ -1,63 +1,62 @@
 "use client";
 
-import type { ConfirmationResult } from "firebase/auth";
-import { useRouter } from "next/navigation";
+/** Acceso mayorista con PIN y solicitud de cuenta. No hay registro público. */
+import { useRouter, useSearchParams } from "next/navigation";
 import { useLayoutEffect, useRef, useState, type FormEvent, type InputHTMLAttributes } from "react";
+import { CheckIcon } from "@/components/Icons";
+import { isFirebaseConfigured } from "@/lib/firebase";
 import { normalizePhone } from "@/lib/phone";
-import {
-  authErrorMessage, confirmPhoneCode, DEMO_PASSWORD, DEMO_PIN,
-  register, sendPhoneCode, signInWithEmail, signInWithPin,
-} from "@/lib/session";
+import { authErrorMessage, DEMO_PIN, signInWithPin } from "@/lib/session";
+import { readStored, writeStored } from "@/lib/storage";
+import { DEMO_REQUESTS_KEY, NO_REQUESTS, parseWholesaleRequest } from "@/lib/wholesale-request";
 import { useStore } from "./StoreProvider";
 
-type Mode = "pin" | "email" | "register" | "sms";
+type Tab = "pin" | "request";
 
 export function LoginForms() {
   const { isDemo } = useStore();
   const router = useRouter();
-  const [mode, setMode] = useState<Mode>("pin");
+  const wanted = useSearchParams().get("tab") === "solicitar" ? "request" : "pin";
+  const [tab, setTab] = useState<Tab>(wanted);
+  const [seen, setSeen] = useState(wanted);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [confirmation, setConfirmation] = useState<ConfirmationResult | null>(null);
+  const [sent, setSent] = useState(false);
   const form = useRef<HTMLFormElement>(null);
-  const captcha = useRef<HTMLDivElement>(null);
+  // Un enlace a la otra pestaña, ya estando en la página, debe cambiarla.
+  if (seen !== wanted) {
+    setSeen(wanted);
+    setTab(wanted);
+  }
 
-  // Next conserva la página oculta: no dejar el PIN ni la contraseña escritos.
-  useLayoutEffect(() => {
-    const element = form.current;
-    return () => {
-      element?.reset();
-      setError("");
-      setConfirmation(null);
-    };
+  // Next conserva la página oculta: no dejar el PIN escrito.
+  useLayoutEffect(() => () => {
+    form.current?.reset();
+    setError("");
+    setSent(false);
   }, []);
 
-  function change(next: Mode) {
-    setMode(next);
+  function change(next: Tab) {
+    setTab(next);
     setError("");
-    setConfirmation(null);
-    form.current?.reset();
+    setSent(false);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const value = (name: string) => String(data.get(name) ?? "").trim();
+    const data = Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>;
     setError("");
     setBusy(true);
     try {
-      if (mode === "email") await signInWithEmail(value("email"), value("password"));
-      else if (mode === "register") await register(value("name"), value("email"), value("password"));
-      else {
-        const phone = normalizePhone(value("phone"));
+      if (tab === "pin") {
+        const phone = normalizePhone(data.phone ?? "");
         if (!phone) throw new Error("Escribe un teléfono válido.");
-        if (mode === "pin") await signInWithPin(phone, value("pin"));
-        else if (!confirmation) {
-          setConfirmation(await sendPhoneCode(phone, captcha.current!));
-          return;
-        } else await confirmPhoneCode(confirmation, value("code"), value("name"));
+        await signInWithPin(phone, data.pin);
+        router.push("/");
+      } else {
+        await sendRequest(data);
+        setSent(true);
       }
-      router.push("/cuenta");
     } catch (cause) {
       setError(authErrorMessage(cause));
     } finally {
@@ -65,62 +64,79 @@ export function LoginForms() {
     }
   }
 
-  const tabs: [Mode, string][] = [["pin", "Mayorista"], ["email", "Correo"], ["register", "Crear cuenta"]];
-  // El SMS necesita Firebase real.
-  if (!isDemo) tabs.push(["sms", "Teléfono"]);
-
   return (
     <div className="mx-auto max-w-sm">
-      <h1 className="text-2xl font-semibold">Entrar</h1>
+      <h1 className="text-2xl font-semibold">Acceso mayorista</h1>
+      <p className="mt-1 text-sm text-muted">Para comprar al por menor no necesitas cuenta.</p>
       <div role="group" aria-label="Forma de acceso" className="mt-4 flex rounded-full bg-surface p-1">
-        {tabs.map(([value, label]) => (
-          <button key={value} type="button" aria-pressed={mode === value} onClick={() => change(value)}
-            className="min-h-11 flex-1 rounded-full px-1 text-sm font-medium aria-pressed:bg-canvas aria-pressed:shadow-card">
+        {([["pin", "Ya tengo cuenta"], ["request", "Solicitar cuenta"]] as const).map(([value, label]) => (
+          <button key={value} type="button" aria-pressed={tab === value} onClick={() => change(value)}
+            className="min-h-11 flex-1 rounded-full px-2 text-sm font-medium aria-pressed:bg-canvas aria-pressed:shadow-card">
             {label}
           </button>
         ))}
       </div>
 
-      <form ref={form} onSubmit={submit} className="mt-4 space-y-3">
-        {(mode === "register" || mode === "sms") && (
-          <Field label="Nombre" name="name" autoComplete="name" required={mode === "register"} />
-        )}
-        {(mode === "email" || mode === "register") && (
-          <>
-            <Field label="Correo" name="email" type="email" autoComplete="email" required />
-            <Field label="Contraseña" name="password" type="password" minLength={6} required
-              autoComplete={mode === "register" ? "new-password" : "current-password"} />
-          </>
-        )}
-        {(mode === "pin" || mode === "sms") && <Field label="Teléfono" name="phone" type="tel" autoComplete="tel" required />}
-        {mode === "pin" && (
-          <Field label="PIN de 4 dígitos" name="pin" type="password" inputMode="numeric" pattern="\d{4}" maxLength={4} autoComplete="off" required />
-        )}
-        {mode === "sms" && confirmation && (
-          <Field label="Código recibido por SMS" name="code" inputMode="numeric" autoComplete="one-time-code" required />
-        )}
-        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-        <button type="submit" disabled={busy} className="btn-primary w-full">
-          {busy ? "Un momento…" : mode === "register" ? "Crear cuenta" : mode === "sms" && !confirmation ? "Enviar código" : "Entrar"}
-        </button>
-        <div ref={captcha} />
-      </form>
+      {sent ? (
+        <div role="status" className="mt-4 rounded-card bg-surface p-5 text-center">
+          <CheckIcon size={40} className="mx-auto text-success" />
+          <p className="mt-2 font-semibold">Solicitud enviada</p>
+          <p className="mt-1 text-sm text-muted">El comercio la revisará y te enviará tu PIN.</p>
+        </div>
+      ) : (
+        <form key={tab} ref={form} onSubmit={submit} className="mt-4 space-y-3">
+          {tab === "request" && (
+            <>
+              <Field label="Nombre del comercio o razón social" name="businessName" autoComplete="organization" required />
+              <Field label="Nombre de contacto" name="contactName" autoComplete="name" required />
+            </>
+          )}
+          <Field label="Teléfono / WhatsApp" name="phone" type="tel" autoComplete="tel" required />
+          {tab === "pin" ? (
+            <Field label="PIN de 4 dígitos" name="pin" type="password" inputMode="numeric" pattern="\d{4}" maxLength={4} autoComplete="off" required />
+          ) : (
+            <>
+              <Field label="Dirección / Localidad" name="address" autoComplete="street-address" required />
+              <Field label="Rubro o volumen estimado" name="activity" required />
+            </>
+          )}
+          {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+          <button type="submit" disabled={busy} className="btn-primary w-full">
+            {busy ? "Un momento…" : tab === "pin" ? "Entrar" : "Enviar solicitud"}
+          </button>
+        </form>
+      )}
 
-      {isDemo && (
-        <p className="mt-4 rounded-xl bg-surface p-3 text-xs leading-relaxed text-muted">
-          Demostración. Mayorista: teléfono 555 010 0021 (nivel 2) a 555 010 0024 (nivel 5), PIN {DEMO_PIN}.
-          Minorista: cliente-ana@demo.example, contraseña {DEMO_PASSWORD}.
+      {isDemo && tab === "pin" && (
+        <p className="mt-4 rounded-xl bg-surface p-3 text-xs text-muted">
+          Demostración: teléfono 555 010 0021 (nivel 2) a 555 010 0024 (nivel 5), PIN {DEMO_PIN}.
         </p>
       )}
     </div>
   );
 }
 
+async function sendRequest(data: Record<string, string>) {
+  const input = parseWholesaleRequest(data);
+  if (!input) throw new Error("Completa todos los campos con un teléfono válido.");
+  if (!isFirebaseConfigured) {
+    const list = readStored(DEMO_REQUESTS_KEY, NO_REQUESTS).filter((r) => r.phone !== input.phone);
+    writeStored(DEMO_REQUESTS_KEY, [...list, { ...input, status: "pending", createdAt: Date.now() }]);
+    return;
+  }
+  const response = await fetch("/api/wholesale-requests", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? "No se pudo enviar.");
+}
+
 function Field({ label, ...props }: { label: string } & InputHTMLAttributes<HTMLInputElement>) {
   return (
     <label className="block text-sm font-medium">
       {label}
-      <input {...props} className="field mt-1 w-full" />
+      <input {...props} maxLength={props.maxLength ?? 200} className="field mt-1 w-full" />
     </label>
   );
 }

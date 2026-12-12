@@ -18,10 +18,16 @@ export const CURRENCIES = [
 
 export interface SettingsForm {
   businessName: string;
+  siteTitle: string;
+  iconUrl: string;
+  logoUrl: string;
+  headerStyle: "name" | "logo";
   phone: string;
   address: string;
   currency: string;
   shippingFee: string;
+  taxPercent: string;
+  taxIncluded: boolean;
   wholesaleMinimumOrder: string;
   tierDiscounts: Record<PriceTier, string>;
   paymentMethods: Record<PaymentMethod, boolean>;
@@ -35,15 +41,21 @@ export interface SettingsForm {
 export function toSettingsForm(s: StoreSettings): SettingsForm {
   return {
     businessName: s.businessName,
+    siteTitle: s.siteTitle ?? "",
+    iconUrl: s.iconUrl ?? "",
+    logoUrl: s.logoUrl ?? "",
+    headerStyle: s.headerStyle ?? "name",
     phone: s.phone,
     address: s.address,
     currency: s.currency,
     shippingFee: (s.shippingFee / 100).toFixed(2),
+    taxPercent: String(s.taxPercent ?? 0),
+    taxIncluded: s.taxIncluded ?? false,
     wholesaleMinimumOrder: (s.wholesaleMinimumOrder / 100).toFixed(2),
     tierDiscounts: Object.fromEntries(
       PRICE_TIERS.map((t) => [t, String(s.tierDiscounts[t])]),
     ) as Record<PriceTier, string>,
-    paymentMethods: { ...s.paymentMethods },
+    paymentMethods: { ...s.paymentMethods, card_on_delivery: s.paymentMethods.card_on_delivery ?? false },
     whatsappTemplate: s.whatsappTemplate,
     deliveryHours: s.deliveryHours ?? "",
     purchaseTerms: s.purchaseTerms ?? "",
@@ -74,6 +86,12 @@ export function parseSettings(form: SettingsForm): { settings: StoreSettings } |
   if (shippingFee === null) return { error: "Costo de envío no válido." };
   if (wholesaleMinimumOrder === null) return { error: "Pedido mínimo mayorista no válido." };
 
+  const taxPercent = parsePercent(form.taxPercent || "0");
+  if (taxPercent === null) return { error: "El impuesto debe estar entre 0 y 100." };
+
+  if (form.headerStyle === "logo" && !form.logoUrl) return { error: "Sube un logo o elige icono y título." };
+  const image = /^(https:\/\/|data:image\/)/;
+
   const tierDiscounts = {} as TierDiscounts;
   for (const tier of PRICE_TIERS) {
     // El nivel 1 es el precio base.
@@ -91,11 +109,16 @@ export function parseSettings(form: SettingsForm): { settings: StoreSettings } |
   return {
     settings: {
       businessName,
+      ...(form.siteTitle.trim() && { siteTitle: form.siteTitle.trim().slice(0, 70) }),
+      ...(image.test(form.iconUrl) && { iconUrl: form.iconUrl }),
+      ...(image.test(form.logoUrl) && { logoUrl: form.logoUrl }),
+      ...(form.headerStyle === "logo" && { headerStyle: form.headerStyle }),
       phone: form.phone.trim(),
       address: form.address.trim(),
       currency: currency.code,
       locale: currency.locale,
       shippingFee,
+      ...(taxPercent > 0 && { taxPercent, taxIncluded: form.taxIncluded }),
       wholesaleMinimumOrder,
       tierDiscounts,
       paymentMethods: { ...form.paymentMethods },
