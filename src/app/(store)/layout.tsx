@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { Footer } from "@/components/Footer";
+import { AccessModal } from "@/components/store/AccessModal";
 import { CartDrawer } from "@/components/store/CartDrawer";
 import { MaintenanceGate } from "@/components/store/MaintenanceGate";
 import { Header } from "@/components/store/Header";
@@ -19,6 +20,7 @@ export default function StoreLayout({ children }: { children: React.ReactNode })
         <TabBar />
       </Suspense>
       <CartDrawer />
+      <AccessModal />
     </StoreProvider>
   );
 }

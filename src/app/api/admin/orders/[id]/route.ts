@@ -1,9 +1,8 @@
-/** Cambio de estado de un pedido, devolviendo o descontando stock. */
-import { FieldValue } from "firebase-admin/firestore";
+/** Cambio de estado de un pedido. */
 import { adminDb } from "@/lib/firebase-server/admin";
 import { fail, requireStaff } from "@/lib/firebase-server/require-admin";
-import { ORDER_STATUSES, stockEffect } from "@/lib/orders-admin";
-import type { Order, OrderStatus, Product } from "@/types";
+import { canMoveTo, ORDER_STATUSES } from "@/lib/orders-admin";
+import type { Order, OrderStatus } from "@/types";
 
 export async function PATCH(request: Request, { params }: RouteContext<"/api/admin/orders/[id]">) {
   const denied = await requireStaff(request, ["admin", "picker"]);
@@ -19,24 +18,8 @@ export async function PATCH(request: Request, { params }: RouteContext<"/api/adm
     return await db.runTransaction(async (tx) => {
       const order = (await tx.get(ref)).data() as Order | undefined;
       if (!order) return fail(404, "El pedido no existe.");
-
-      const effect = stockEffect(order.status, status);
-      const now = Date.now();
-      if (effect !== 0) {
-        const snaps = await tx.getAll(...order.lines.map((l) => db.doc(`products/${l.productId}`)));
-        const updates: [(typeof snaps)[number]["ref"], number, number][] = [];
-        for (const [index, snap] of snaps.entries()) {
-          if (!snap.exists) continue; // producto eliminado
-          const line = order.lines[index];
-          const stock = (snap.data() as Product).stock + effect * line.quantity;
-          if (stock < 0) return fail(409, `No hay stock suficiente de ${line.name}.`);
-          updates.push([snap.ref, stock, -effect * line.quantity]);
-        }
-        for (const [productRef, stock, sold] of updates) {
-          tx.update(productRef, { stock, salesCount: FieldValue.increment(sold), updatedAt: now });
-        }
-      }
-      tx.update(ref, { status, updatedAt: now });
+      if (!canMoveTo(order.status, status)) return fail(409, "Primero confirma el pago.");
+      tx.update(ref, { status, updatedAt: Date.now() });
       return Response.json({ ok: true });
     });
   } catch (error) {

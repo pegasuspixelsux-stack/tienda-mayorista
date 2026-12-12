@@ -1,7 +1,7 @@
 /** Validación del cuerpo de POST /api/orders. No se fía de nada del cliente. */
+import { PAYMENT_METHODS } from "../types";
 import type { Cents, PaymentMethod } from "../types";
 import { MAX_LINE_QUANTITY } from "./cart";
-import { PAYMENT_METHODS } from "./payments";
 import type { CartItem } from "./pricing";
 
 export interface OrderRequest {

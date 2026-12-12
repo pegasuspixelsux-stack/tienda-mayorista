@@ -1,12 +1,10 @@
 "use client";
 
-/** Buscador predictivo. Un lector USB/Bluetooth escribe el EAN y pulsa Enter. */
+/** Buscador predictivo. */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { BarcodeScanner } from "@/components/BarcodeScanner";
-import { PlusIcon, ScanIcon, SearchIcon } from "@/components/Icons";
-import { validateEAN13 } from "@/lib/ean13";
+import { PlusIcon, SearchIcon } from "@/components/Icons";
 import { formatMoney } from "@/lib/pricing";
 import { searchProducts } from "@/lib/search";
 import { ProductImage } from "./ProductImage";
@@ -17,7 +15,6 @@ export function SearchBox() {
   const router = useRouter();
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
-  const [scanning, setScanning] = useState(false);
   const results = searchProducts(products, text, 6);
 
   function reset() {
@@ -29,8 +26,7 @@ export function SearchBox() {
   function submit(value: string) {
     const query = value.trim();
     if (!query) return;
-    const exact = validateEAN13(query) && products.find((p) => p.ean13 === query);
-    router.push(exact ? `/producto/${exact.id}` : `/?q=${encodeURIComponent(query)}`);
+    router.push(`/?q=${encodeURIComponent(query)}`);
     reset();
   }
 
@@ -57,15 +53,12 @@ export function SearchBox() {
             setOpen(true);
           }}
           onFocus={() => setOpen(true)}
-          placeholder="Buscar o escanear"
-          aria-label="Buscar productos por nombre, SKU o código de barras"
+          placeholder="Buscar productos"
+          aria-label="Buscar productos"
           enterKeyHint="search"
           autoComplete="off"
           className="min-h-11 w-full min-w-0 bg-transparent px-2 text-base outline-none"
         />
-        <button type="button" className="btn-icon text-muted" aria-label="Escanear con la cámara" onClick={() => setScanning(true)}>
-          <ScanIcon size={22} />
-        </button>
       </form>
 
       {open && text.trim() && (
@@ -81,7 +74,7 @@ export function SearchBox() {
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium">{product.name}</span>
                       <span className="block text-xs text-muted tabular-nums">
-                        {formatMoney(priceOf(product).unitPrice, settings)} · {product.sku}
+                        {formatMoney(priceOf(product).unitPrice, settings)} · {product.unit}
                       </span>
                     </span>
                   </Link>
@@ -92,7 +85,6 @@ export function SearchBox() {
                     type="button"
                     className="btn-icon bg-accent text-white"
                     aria-label={`Agregar ${product.name}`}
-                    disabled={quantityOf(product.id) >= product.stock}
                     onClick={() => setQuantity(product.id, quantityOf(product.id) + 1)}
                   >
                     <PlusIcon size={18} />
@@ -104,15 +96,6 @@ export function SearchBox() {
         </div>
       )}
 
-      {scanning && (
-        <BarcodeScanner
-          onClose={() => setScanning(false)}
-          onDetect={(code) => {
-            setScanning(false);
-            submit(code);
-          }}
-        />
-      )}
     </div>
   );
 }

@@ -1,8 +1,9 @@
 "use client";
 
-/** Solicitudes mayoristas pendientes; se consultan cada minuto. */
-import { useCallback, useEffect, useState } from "react";
-import { isFirebaseConfigured } from "@/lib/firebase";
+/** Solicitudes mayoristas pendientes, en tiempo real. */
+import { collection, onSnapshot, query, where } from "firebase/firestore";
+import { useEffect, useState } from "react";
+import { getFirebase, isFirebaseConfigured } from "@/lib/firebase";
 import { useStored } from "@/lib/storage";
 import { DEMO_REQUESTS_KEY, NO_REQUESTS, type WholesaleRequest } from "@/lib/wholesale-request";
 
@@ -13,21 +14,20 @@ export function useWholesaleRequests(isAdmin: boolean, send: Send) {
   const [live, setLive] = useState(NO_REQUESTS);
   const [failed, setFailed] = useState(false);
 
-  const load = useCallback(async () => {
-    const response = await send("/api/admin/wholesale-requests").catch(() => null);
-    setFailed(!response?.ok);
-    if (response?.ok) setLive(((await response.json()) as { requests: WholesaleRequest[] }).requests);
-  }, [send]);
-
   useEffect(() => {
     if (!isFirebaseConfigured || !isAdmin) return;
-    const first = setTimeout(() => void load(), 0);
-    const every = setInterval(() => void load(), 60_000);
-    return () => {
-      clearTimeout(first);
-      clearInterval(every);
-    };
-  }, [isAdmin, load]);
+    return onSnapshot(
+      query(collection(getFirebase().db, "wholesale_requests"), where("status", "==", "pending")),
+      (snap) => {
+        setFailed(false);
+        setLive(snap.docs.map((d) => d.data() as WholesaleRequest).sort((a, b) => a.createdAt - b.createdAt));
+      },
+      (error) => {
+        console.error(error);
+        setFailed(true);
+      },
+    );
+  }, [isAdmin]);
 
   async function resolveRequest(phone: string, status: "approved" | "rejected") {
     if (!isFirebaseConfigured) {
@@ -40,7 +40,6 @@ export function useWholesaleRequests(isAdmin: boolean, send: Send) {
       body: JSON.stringify({ phone, status }),
     });
     if (!response.ok) throw new Error("No se pudo actualizar la solicitud.");
-    await load();
   }
 
   const requests = !isAdmin ? NO_REQUESTS : isFirebaseConfigured ? live : demo.filter((r) => r.status === "pending");

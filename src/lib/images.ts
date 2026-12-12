@@ -60,7 +60,19 @@ export async function storeImage(
 ): Promise<string> {
   if (isDemo) return toDataUrl(logo ? await toLogoImage(source) : await toSquareImage(source, 500));
 
-  const image = logo ? await toLogoImage(source) : await toSquareImage(source);
+  return upload(logo ? await toLogoImage(source) : await toSquareImage(source), name, authFetch);
+}
+
+/** PNG ya recortado: se sube tal cual para conservar la transparencia. */
+export async function storePng(
+  png: Blob,
+  name: string,
+  { isDemo, authFetch }: { isDemo: boolean; authFetch: AuthFetch },
+): Promise<string> {
+  return isDemo ? toDataUrl(png) : upload(png, name, authFetch);
+}
+
+async function upload(image: Blob, name: string, authFetch: AuthFetch): Promise<string> {
   const auth = await authFetch("/api/admin/imagekit-auth");
   const credentials = await auth.json();
   if (!auth.ok) throw new Error(credentials.error);

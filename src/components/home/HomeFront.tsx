@@ -2,24 +2,18 @@
 
 /** Portada: filtros, hero, accesos directos, módulos curados y catálogo completo. */
 import Link from "next/link";
-import { useLayoutEffect, useState } from "react";
 import { ProductGrid } from "@/components/store/CatalogView";
 import { useStore } from "@/components/store/StoreProvider";
 import { bestDiscounts } from "@/lib/home";
-import { BestSellers } from "./BestSellers";
 import { CategoryPills, type HomeFilter } from "./CategoryPills";
 import { DealStrip } from "./DealStrip";
 import { Departments } from "./Departments";
-import { ExpressScan, type ScanState } from "./ExpressScan";
-import { HeroCarousel } from "./HeroCarousel";
 import { QuickCards } from "./QuickCards";
+import { OfferBlocks } from "./OfferBlocks";
 import { HomeSkeleton } from "./shared";
 
 export function HomeFront({ view }: { view?: string | null }) {
   const { status, products, categories, priceOf } = useStore();
-  const [scan, setScan] = useState<ScanState>({ open: false });
-  // Next conserva la página al navegar: el aviso y la cámara no deben volver.
-  useLayoutEffect(() => () => setScan({ open: false }), []);
 
   if (status === "loading") return <HomeSkeleton />;
   if (status === "error") {
@@ -34,7 +28,6 @@ export function HomeFront({ view }: { view?: string | null }) {
     window.history.replaceState(null, "", `/${query}`);
     window.scrollTo({ top: 0 });
   }
-  const openScanner = () => setScan({ open: true });
 
   const filtered = filter === "offers" ? bestDiscounts(products, priceOf) : products.filter((p) => p.categoryId === filter);
   const title = filter === "offers" ? "Ofertas" : (categories.find((c) => c.id === filter)?.name ?? "");
@@ -49,12 +42,9 @@ export function HomeFront({ view }: { view?: string | null }) {
 
       {filter === "all" ? (
         <>
-          <div>
-            <HeroCarousel onOffers={() => choose("offers")} onScan={openScanner} />
-            <QuickCards onFilter={choose} onScan={openScanner} />
-          </div>
+          <OfferBlocks />
+          <QuickCards onFilter={choose} />
           <DealStrip />
-          <BestSellers />
           <Departments />
           <ProductGrid title="Descubre más productos" products={products} />
         </>
@@ -69,8 +59,6 @@ export function HomeFront({ view }: { view?: string | null }) {
           )}
         </>
       )}
-
-      <ExpressScan state={scan} onChange={setScan} />
     </div>
   );
 }

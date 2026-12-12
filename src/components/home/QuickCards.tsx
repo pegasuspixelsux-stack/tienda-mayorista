@@ -3,28 +3,29 @@
 /** Tarjetas de acceso directo montadas sobre el hero. */
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ScanIcon } from "@/components/Icons";
 import { useStore } from "@/components/store/StoreProvider";
-import { bestDiscounts, bestSellers, reorderProducts, topCategory } from "@/lib/home";
-import { calculateTierPrice } from "@/lib/pricing";
+import { bestDiscounts, reorderProducts } from "@/lib/home";
+import { priceProduct } from "@/lib/pricing";
 import { carousel, Skeleton, Thumbs } from "./shared";
 
-export function QuickCards({ onFilter, onScan }: { onFilter: (id: string) => void; onScan: () => void }) {
+export function QuickCards({ onFilter }: { onFilter: (id: string) => void }) {
   const { user, sessionReady, orders, products, categories, settings, priceOf } = useStore();
 
   const again = user ? reorderProducts(products, orders, user.favoriteProductIds).slice(0, 4) : [];
   const own = bestDiscounts(products, priceOf);
   // Sin descuento propio se muestran los de mayor rebaja mayorista, a tu precio actual.
-  const volume = own.length > 0 ? own : bestDiscounts(products, (p) => calculateTierPrice(p, 5, { settings, categories }));
-  const category = topCategory(products, categories);
-  const popular = category ? bestSellers(products, category.id) : [];
+  const volume = own.length > 0 ? own : bestDiscounts(products, (p) => priceProduct(p, 5, settings));
+  // Las dos categorías con más surtido.
+  const [first, second] = categories
+    .filter((c) => c.active)
+    .map((category) => ({ category, items: products.filter((p) => p.categoryId === category.id) }))
+    .sort((x, y) => y.items.length - x.items.length);
   // Sin historial ni favoritos la tarjeta muestra surtido, no un hueco.
   const pictured = products.filter((p) => p.imageUrls.length > 0);
   const suggested = (pictured.length ? pictured : products).slice(-4);
-  const express = pictured.slice(-6, -4);
 
   return (
-    <div className={`${carousel} relative z-10 -mx-4 -mt-8 scroll-px-4 px-4 pb-2 md:mx-0 md:grid md:grid-cols-4 md:overflow-visible md:px-4`}>
+    <div className={`${carousel} -mx-4 scroll-px-4 px-4 pb-2 md:mx-0 md:grid md:grid-cols-4 md:overflow-visible md:px-4`}>
       <Card title={again.length ? "Pedir de nuevo" : "Recomendados"}
         footer={<Link href={user ? "/cuenta" : "/acceso"} className="text-accent">{user ? "Ver mi cuenta →" : "Entrar →"}</Link>}>
         {!sessionReady ? <Skeleton className="h-40" /> : <Thumbs products={again.length ? again : suggested} quickAdd={again.length > 0} />}
@@ -35,20 +36,12 @@ export function QuickCards({ onFilter, onScan }: { onFilter: (id: string) => voi
           : <Link href="/acceso" className="text-accent">Desbloquear con PIN →</Link>}>
         <Thumbs products={volume} />
       </Card>
-      <Card title={category ? `Lo más pedido: ${category.name}` : "Categoría destacada"}
-        footer={category && <button type="button" className="text-accent" onClick={() => onFilter(category.id)}>Ver categoría →</button>}>
-        <Thumbs products={popular.length ? popular : products.filter((p) => p.categoryId === category?.id)} />
-      </Card>
-      <Card title="Pedido express" footer={<span className="text-muted">Depósito o tienda</span>}>
-        <div className="flex h-full flex-col gap-2">
-          <Thumbs products={express} />
-          <button type="button" onClick={onScan}
-            className="flex min-h-20 w-full flex-1 flex-col items-center justify-center gap-1 rounded-xl bg-surface font-semibold">
-            <ScanIcon size={32} />
-            Escanear EAN-13
-          </button>
-        </div>
-      </Card>
+      {[first, second].map((entry) => entry && (
+        <Card key={entry.category.id} title={entry.category.name}
+          footer={<button type="button" className="text-accent" onClick={() => onFilter(entry.category.id)}>Ver categoría →</button>}>
+          <Thumbs products={entry.items} />
+        </Card>
+      ))}
     </div>
   );
 }

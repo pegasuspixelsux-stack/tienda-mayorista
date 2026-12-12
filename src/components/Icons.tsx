@@ -122,7 +122,7 @@ export const TruckIcon = createIcon(
   </>,
 );
 export const AlertIcon = createIcon(<path d="M12 4 3 19.500h18zM12 10v4M12 17h.01" />);
-export const ChartIcon = createIcon(<path d="M4 20h16M7 17v-5M12 17V5M17 17V9" />);
+
 export const UsersIcon = createIcon(
   <>
     <circle cx="9" cy="9" r="3.250" />
@@ -137,9 +137,6 @@ export const SettingsIcon = createIcon(
     <circle cx="16" cy="7" r="2.500" />
     <circle cx="8" cy="17" r="2.500" />
   </>,
-);
-export const ScanIcon = createIcon(
-  <path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M12 9v6M16 9v6" />,
 );
 
 export const LockIcon = createIcon(

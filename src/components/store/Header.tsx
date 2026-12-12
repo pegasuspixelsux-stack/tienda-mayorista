@@ -1,18 +1,18 @@
 "use client";
 
-/** Fila 1: marca, buscador con escáner y carrito. Fila 2: estado del cliente. */
+/** Fila 1: marca, buscador y carrito. Fila 2: modo de compra y envío. */
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CartIcon, TruckIcon, UserIcon } from "@/components/Icons";
 import { formatMoney } from "@/lib/pricing";
+import { BuyModeSwitch } from "./BuyModeSwitch";
 import { SearchBox } from "./SearchBox";
 import { useStore } from "./StoreProvider";
 
 export function Header() {
-  const { user, tier, isDemo, isSample, cartCount, setCartOpen, settings } = useStore();
+  const { user, isDemo, isSample, cartCount, setCartOpen, settings } = useStore();
   const initials = settings.businessName.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
-  const wholesale = user?.role === "wholesale" && user.status === "active";
   // Transparente arriba; al desplazarse, cristal para que el contenido no tape el texto.
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
@@ -50,20 +50,7 @@ export function Header() {
           </button>
         </div>
         <div className="mt-1 flex items-center justify-between gap-3 text-xs">
-          {wholesale ? (
-            <Link href="/cuenta" className="flex min-h-8 min-w-0 items-center gap-1">
-              <span className="rounded-md bg-success/10 px-1.5 py-1 font-semibold text-success">
-                Nivel Mayorista {tier} activo {tier > 1 ? "(Descuento aplicado)" : "(Precio de lista)"}
-              </span>
-            </Link>
-          ) : (
-            <Link href={user ? "/cuenta" : "/acceso"} className="flex min-h-8 min-w-0 items-center gap-1 font-medium">
-              <span className="truncate">
-                {user?.status === "suspended" ? "Cuenta suspendida · Precios Minorista" : "Precios Minorista · "}
-                {user?.status !== "suspended" && <span className="text-accent">Acceso / Solicitar cuenta mayorista</span>}
-              </span>
-            </Link>
-          )}
+          <BuyModeSwitch />
           <span className="flex shrink-0 items-center gap-1 text-muted tabular-nums">
             <TruckIcon size={16} />
             <span className="max-sm:sr-only">Envío</span>

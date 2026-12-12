@@ -18,7 +18,6 @@ export function AddButton({ product, className = "" }: { product: Product; class
       type="button"
       className={`btn-icon bg-accent text-sm font-semibold text-white tabular-nums shadow-card ${className}`}
       aria-label={`Agregar ${product.name}${quantity ? `, ${quantity} en carrito` : ""}`}
-      disabled={quantity >= product.stock}
       onClick={() => setQuantity(product.id, quantity + 1)}
     >
       {quantity > 0 ? quantity : <PlusIcon size={20} />}
@@ -44,7 +43,7 @@ export function Thumbs({ products, quickAdd = false }: { products: Product[]; qu
           <li key={product.id} className="relative min-w-0">
             {quickAdd ? (
               <button type="button" className="block w-full text-left" aria-label={`Agregar ${product.name}`}
-                disabled={quantity >= product.stock} onClick={() => setQuantity(product.id, quantity + 1)}>
+                onClick={() => setQuantity(product.id, quantity + 1)}>
                 {content}
                 {quantity > 0 && (
                   <span className="absolute top-1 right-1 min-w-5 rounded-full bg-accent px-1 text-center text-[11px] leading-5 font-semibold text-white">{quantity}</span>

@@ -1,13 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CloseIcon, TrashIcon } from "@/components/Icons";
 import { deliveryTotals, PICKUP, taxLabel } from "@/lib/order-number";
-import { PAYMENT_LABELS, PAYMENT_METHODS } from "@/lib/payments";
 import { normalizePhone } from "@/lib/phone";
 import { formatMoney, type QuoteIssue } from "@/lib/pricing";
-import type { Order, PaymentMethod } from "@/types";
+import { PAYMENT_LABELS, PAYMENT_METHODS, type Order, type PaymentMethod } from "@/types";
+import { BuyModeSwitch } from "./BuyModeSwitch";
 import { OrderConfirmation } from "./OrderConfirmation";
 import { ProductImage } from "./ProductImage";
 import { QuantityControl } from "./QuantityControl";
@@ -70,7 +69,6 @@ export function CartDrawer() {
   function issueText(issue: QuoteIssue) {
     const name = "productId" in issue ? (products.find((p) => p.id === issue.productId)?.name ?? "Un producto") : "";
     switch (issue.code) {
-      case "insufficient_stock": return `${name}: solo quedan ${issue.available}.`;
       case "unavailable": return `${name} ya no está disponible.`;
       case "below_wholesale_minimum": return `Faltan ${money(issue.minimum - issue.subtotal)} para el mínimo mayorista de ${money(issue.minimum)}.`;
       case "account_suspended": return "Tu cuenta está suspendida. Contacta al comercio.";
@@ -78,8 +76,6 @@ export function CartDrawer() {
       case "empty_cart": return "";
     }
   }
-
-  const methods = PAYMENT_METHODS.filter((m) => settings.paymentMethods[m]);
 
   return (
     <dialog ref={dialog} onClose={close} onClick={(e) => e.target === e.currentTarget && close()} aria-label="Carrito"
@@ -145,6 +141,12 @@ export function CartDrawer() {
               </ul>
             )}
 
+            <div className="mb-3">
+              <p className="mb-1 text-sm font-semibold">{account ? `Comprando como mayorista: ${account.businessName || account.displayName}` : "¿Cómo quieres comprar?"}</p>
+              <BuyModeSwitch />
+              {!account && <p className="mt-1 text-xs text-muted">Como Guest compras a precio de lista, sin cuenta.</p>}
+            </div>
+
             <form key={account?.id ?? "guest"} onSubmit={submit} className="space-y-3">
               {!account && (
                 <>
@@ -175,7 +177,7 @@ export function CartDrawer() {
               <label className="block text-sm font-medium">
                 Forma de pago
                 <select name="payment" className="field mt-1 w-full">
-                  {methods.map((m) => <option key={m} value={m}>{PAYMENT_LABELS[m]}</option>)}
+                  {PAYMENT_METHODS.map((m) => <option key={m} value={m}>{PAYMENT_LABELS[m]}</option>)}
                 </select>
               </label>
               {error && <p role="alert" className="text-sm text-danger">{error}</p>}
@@ -183,11 +185,6 @@ export function CartDrawer() {
               <button type="submit" className="btn-primary w-full" disabled={sending || isSample || settings.maintenance || quote.issues.length > 0}>
                 {sending ? "Enviando…" : `Confirmar pedido · ${money(totals.total)}`}
               </button>
-              {!account && (
-                <p className="text-center text-xs text-muted">
-                  ¿Eres comercio? <Link href="/acceso" className="text-accent" onClick={close}>Acceso o solicitud mayorista</Link>
-                </p>
-              )}
             </form>
           </div>
         )}

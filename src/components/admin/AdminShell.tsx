@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import {
-  BoxIcon, CategoriesIcon, ChartIcon, CloseIcon, HomeIcon, LayersIcon, LogoutIcon, MenuIcon,
+  BoxIcon, CategoriesIcon, CloseIcon, HomeIcon, LayersIcon, LogoutIcon, MenuIcon,
   ReceiptIcon, SettingsIcon, ShieldIcon, UsersIcon,
 } from "@/components/Icons";
 import { useStore } from "@/components/store/StoreProvider";
@@ -20,7 +20,6 @@ const ICONS: Record<Section, typeof BoxIcon> = {
   customers: UsersIcon,
   levels: LayersIcon,
   team: ShieldIcon,
-  insights: ChartIcon,
   settings: SettingsIcon,
 };
 
@@ -92,7 +91,7 @@ function usePending() {
   const { orders } = useAdmin();
   const { user } = useStore();
   if (!user || !isStaffRole(user.role) || !canSee(user.role, "orders")) return 0;
-  return orders.filter((o) => o.status === "pending").length;
+  return orders.filter((o) => o.status === "pending_payment").length;
 }
 
 function PendingBadge() {
@@ -100,7 +99,7 @@ function PendingBadge() {
   if (pending === 0) return null;
   return (
     <Link href="/admin" className="mr-2 rounded-full bg-danger px-2 text-xs leading-6 font-semibold text-white tabular-nums">
-      {pending} pendientes
+      {pending} {pending === 1 ? "pendiente" : "pendientes"}
     </Link>
   );
 }

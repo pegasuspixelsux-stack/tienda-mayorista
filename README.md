@@ -1,117 +1,98 @@
 # Tienda mayorista
 
-Comercio B2B/B2C con 5 niveles de precio. Next.js (App Router), TypeScript,
-Tailwind CSS y Firebase (Firestore y Authentication).
+Catálogo de ventas y pedidos minoristas y mayoristas. Next.js (App Router),
+TypeScript, Tailwind CSS y Firebase (Firestore y Authentication).
+
+No lleva inventario: el stock se controla en el POS del comercio y todo producto
+activo se puede pedir.
 
 ## Comandos
 
 ```bash
-npm run dev        # http://localhost:3000 (funciona sin Firebase, con datos semilla)
-npm test           # motor de precios, PIN y datos semilla
+npm run dev        # http://localhost:3000
+npm test
 npm run typecheck
 npm run lint
 npm run build
 ```
 
+## Cómo se compra
+
+- **Invitado:** sin cuenta, a precio público (Nivel 1). Nombre, teléfono,
+  dirección o retiro, y forma de pago.
+- **Mayorista:** teléfono + PIN de 4 dígitos que asigna el comercio, con el
+  descuento de su nivel (1 a 5). No hay registro público: se envía una
+  solicitud o el administrador crea la cuenta.
+
+Formas de pago: Mercado Pago, efectivo, cheque y transferencia. El cobro se
+coordina por WhatsApp; no hay pasarela integrada.
+
+## Estados de un pedido
+
+`Pendiente de Pago` → `Pago Confirmado / Listo para Salir` →
+`En Reparto / Entregado`, o `Cancelado`. No se puede pasar a reparto sin haber
+confirmado el pago.
+
+## Ofertas de la portada
+
+Tres bloques animados con Remotion (`src/remotion/`). Se eligen en
+Configuración → Ofertas Front Page y se guardan en `settings/offers`. El precio
+promocional es el que se cobra; un mayorista paga el menor entre la oferta y su
+precio de nivel. Sin ofertas guardadas se destacan tres productos a su precio.
+
+"Recortar fondo a PNG" usa `@imgly/background-removal` en el navegador del
+administrador; la primera vez descarga el modelo desde el CDN de IMG.LY.
+
+**Licencias:** `@imgly/background-removal` es AGPL-3.0. Remotion es gratis para
+personas y empresas de hasta 3 empleados; por encima requiere licencia.
+
+## Panel (`/admin/login`)
+
+Pedidos, Catálogo de Productos, Categorías, Clientes Mayoristas, Niveles de
+Descuento, Usuarios del Tablero y Configuración. Roles: administrador (todo),
+preparador (pedidos) y catálogo (productos y categorías).
+
+El importador CSV usa las columnas
+`nombre,categoria,presentacion,descripcion,precio,foto,activo`.
+
 ## Modo demostración
 
-Sin las variables de Firebase la tienda usa los datos semilla y guarda sesión,
-carrito y pedidos solo en el navegador. **No publicar así**: las credenciales demo
-están a la vista.
+Sin las variables de Firebase la tienda usa datos de ejemplo y guarda todo en el
+navegador. **No publicar así**: las credenciales demo están a la vista.
 
-- Mayorista: teléfono `555 010 0021` (nivel 2) a `555 010 0024` (nivel 5), PIN `1234`
-- Minorista: `cliente-ana@demo.example`, contraseña `demo-1234`
-
-La cámara solo funciona en `localhost` o con HTTPS.
+- Mayorista: `555 010 0021` (nivel 2) a `555 010 0024` (nivel 5), PIN `1234`
+- Administrador: `admin@demo.example` / `demo-1234`
 
 ## Conectar Firebase
 
 1. Crea un proyecto y activa Firestore y Authentication (Email/Password y Teléfono).
 2. Copia `.env.example` a `.env.local` y complétalo.
-3. Publica reglas e índices: `firebase deploy --only firestore --project <id>`
+3. Publica reglas e índices: `npx firebase-tools deploy --only firestore --project <id>`
 4. Carga el catálogo: `npm run seed -- --project=<id>`
-5. Regístrate y hazte administrador: `npx tsx scripts/set-admin.ts <correo>`
+5. Crea tu cuenta en Authentication y ejecuta `npx tsx scripts/set-admin.ts <correo>`
 
-Con emuladores (requieren Java):
-`firebase emulators:start --project demo-tienda` y ver `scripts/seed.ts`.
+Los pedidos y los clientes necesitan las credenciales de servidor y
+`PIN_PEPPER`; las fotos, las claves de ImageKit.
 
-## Arquitectura
+## Firestore
 
-`✓` = implementado.
-
-```
-src/
-  app/
-    layout.tsx, globals.css        ✓ fuentes y tokens de diseño
-    (store)/                       ✓ portada, categorías, producto, cuenta, acceso
-    admin/login, admin/(panel)/    ✓ pedidos, productos, clientes, analítica, ajustes
-    api/                           ✓ acceso con PIN y creación de pedidos
-    api/admin/, api/ean-image/     ✓ administración y fotos externas
-  components/
-    Icons.tsx                      ✓
-    BarcodeEAN13.tsx               ✓ SVG y etiqueta imprimible
-    BarcodeScanner.tsx             ✓ cámara con entrada manual de respaldo
-    store/                         ✓ header, buscador, ficha, carrito, tab bar
-    admin/                         ✓ panel
-    home/                          ✓ módulos de la portada
-  lib/
-    firebase.ts                    ✓ SDK de cliente
-    firebase-server/               ✓ Admin SDK y hash de PIN
-    pricing.ts                     ✓ niveles de precio y cotización
-    search.ts, cart.ts, session.ts ✓ buscador, carrito y acceso
-    ean13.ts                       ✓ validación, generación y codificación
-    eanLookup.ts                   ✓ Open Food Facts con caché
-    images.ts, csv.ts, home.ts     ✓ fotos 1:1, importador y selecciones de portada
-    analytics.ts                   4  métricas y alertas
-  types/index.ts                   ✓ modelos y esquema
-  data/                            ✓ datos semilla
-scripts/                           ✓ seed y alta de administrador
-firestore.rules, *.indexes.json    ✓
-```
-
-## Esquema de Firestore
-
-| Colección | Contenido | Quién lee | Quién escribe (navegador) |
+| Colección | Contenido | Lee | Escribe desde el navegador |
 |---|---|---|---|
-| `users/{uid}` | perfil, rol, nivel, crédito | propio, admin | registro propio y datos de contacto; admin |
+| `users/{uid}` | perfil, rol y nivel | propio, admin | datos de contacto propios; admin |
 | `pinCredentials/{telefono}` | hash del PIN | nadie | nadie |
-| `categories`, `settings` | catálogo y configuración | público | admin |
-| `products` | producto, precios, stock | público si está activo | admin |
-| `productCosts` | costo (margen) | admin | admin |
-| `orders` | pedido con precios congelados | dueño, admin | nadie (solo backend) |
-| `orderCosts` | costo por pedido | admin | nadie (solo backend) |
-| `eanIndex/{ean13}` | producto dueño del código | admin | admin |
-| `ean_catalog/{ean13}` | caché de consultas externas | admin | admin |
-| `counters` | secuencia de códigos internos | admin | admin |
+| `wholesale_requests/{telefono}` | solicitudes mayoristas | admin | nadie (backend) |
+| `categories` | categorías | público | admin, catálogo |
+| `products` | nombre, presentación, precio, foto | público si está activo | admin, catálogo |
+| `settings/store` | datos del comercio y de cobro | público | admin |
+| `orders` | pedido con precios congelados | dueño, admin, preparador | nadie (backend) |
 
-## Pendiente por fase
-
-- **4:** completada (analítica, alertas y ajustes).
-
-## Panel de administración
-
-Secciones: Pedidos (`/admin`), Productos, Categorías, Clientes Mayoristas,
-Niveles de Precios, Usuarios del Tablero, Inteligencia y Configuración. Roles
-internos: administrador (todo), preparador (pedidos y lista de productos) y
-catálogo (productos y categorías). Tras cambiar `firestore.rules` hay que
-desplegarlas: `npx firebase-tools deploy --only firestore:rules,firestore:indexes`.
-
-Entra por `/admin/login` (enlace «Administración» del pie); el acceso de
-clientes rechaza las cuentas de administración. Demo: `admin@demo.example` /
-`demo-1234`. Con Firebase, el primer administrador se crea registrando la
-cuenta en la tienda y ejecutando `npx tsx scripts/set-admin.ts correo`.
-
-Con Firebase real las
-operaciones de pedidos y clientes necesitan las credenciales de servidor y
-`PIN_PEPPER`; las fotos, las claves de ImageKit. Safari no genera WebP: allí se
-sube JPEG.
+`settings/store` es público: los datos bancarios que se carguen ahí los puede
+leer cualquiera.
 
 ## Reglas de negocio
 
 - Importes en centavos (enteros).
-- Precio por nivel: ajuste del producto (porcentaje o precio fijo) > categoría > global.
-- El nivel solo aplica a cuentas activas; visitantes y suspendidas pagan Nivel 1.
-- El backend recalcula cada pedido con `quoteOrder`; ignora los importes del cliente.
+- El nivel solo aplica a cuentas activas; el resto paga precio público.
+- El backend recalcula cada pedido e ignora los importes del cliente.
 - El mínimo de compra aplica a mayoristas, sobre el subtotal ya descontado.
-- El descuento de cada categoría y producto es visible en el navegador, porque los
-  precios se calculan allí.
+- Un teléfono sin cuenta admite hasta 5 pedidos sin pagar a la vez.

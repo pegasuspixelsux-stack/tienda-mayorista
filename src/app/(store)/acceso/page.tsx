@@ -1,14 +1,8 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
-import { LoginForms } from "@/components/store/LoginForms";
+import { AccessPage } from "@/components/store/AccessPage";
 
 export const metadata: Metadata = { title: "Acceso mayorista" };
 
 export default function LoginPage() {
-  // La pestaña viene en la dirección (?tab=solicitar).
-  return (
-    <Suspense>
-      <LoginForms />
-    </Suspense>
-  );
+  return <AccessPage initialTab="pin" />;
 }

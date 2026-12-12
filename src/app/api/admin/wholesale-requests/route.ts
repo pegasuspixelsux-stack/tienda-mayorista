@@ -1,17 +1,6 @@
-/** Bandeja de solicitudes mayoristas (solo administradores). */
-import { connection } from "next/server";
+/** Aprobar o rechazar solicitudes mayoristas (solo administradores). */
 import { adminDb } from "@/lib/firebase-server/admin";
 import { fail, requireAdmin } from "@/lib/firebase-server/require-admin";
-import type { WholesaleRequest } from "@/lib/wholesale-request";
-
-export async function GET(request: Request) {
-  await connection();
-  const denied = await requireAdmin(request);
-  if (denied) return denied;
-  const snap = await adminDb().collection("wholesale_requests").where("status", "==", "pending").get();
-  const requests = snap.docs.map((d) => d.data() as WholesaleRequest).sort((a, b) => a.createdAt - b.createdAt);
-  return Response.json({ requests });
-}
 
 export async function PATCH(request: Request) {
   const denied = await requireAdmin(request);

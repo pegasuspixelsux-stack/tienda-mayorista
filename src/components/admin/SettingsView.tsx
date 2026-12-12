@@ -1,21 +1,15 @@
 "use client";
 
-/** Datos del comercio, envíos, niveles de precio, pagos y WhatsApp. */
+/** Datos del comercio, cobro y envío. */
 import Image from "next/image";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useStore } from "@/components/store/StoreProvider";
 import { storeImage } from "@/lib/images";
-import { whatsappUrl } from "@/lib/orders-admin";
 import { CURRENCIES, parseSettings, toSettingsForm, type SettingsForm } from "@/lib/settings";
-import type { Order, PaymentMethod, StoreSettings } from "@/types";
+import type { StoreSettings } from "@/types";
 import { authFetch, useAdmin } from "./AdminProvider";
+import { OffersEditor } from "./OffersEditor";
 
-const PAYMENTS: [PaymentMethod, string, string?][] = [
-  ["transfer", "Transferencia"],
-  ["cash_on_delivery", "Pago contra entrega"],
-  ["card_on_delivery", "Tarjeta / POS en la entrega"],
-  ["external_gateway", "Pasarela externa", "Solo se registra la elección: el cobro se hace por fuera, no hay integración."],
-];
 const message = (error: unknown) => (error instanceof Error ? error.message : "No se pudo guardar.");
 
 type Notice = { ok: boolean; text: string } | null;
@@ -29,6 +23,7 @@ export function SettingsView() {
     <div className="max-w-2xl space-y-6">
       <h1 className="text-2xl font-semibold">Configuración</h1>
       <SettingsEditor initial={settings} />
+      <OffersEditor />
     </div>
   );
 }
@@ -82,13 +77,7 @@ function SettingsEditor({ initial }: { initial: StoreSettings }) {
     }
   }
 
-  const preview = parseSettings(form);
-  const sample = {
-    customerName: "Abarrotes La Esquina", customerPhone: "+10000000000", number: "P-1001",
-    totals: { total: 17387 }, status: "en_route",
-  } as Order;
-  const link = "settings" in preview ? whatsappUrl(sample, preview.settings) : null;
-  const text = (key: "alertsPhone" | "siteTitle" | "businessName" | "phone" | "address" | "shippingFee" | "taxPercent" | "wholesaleMinimumOrder", label: string, mode?: "tel" | "decimal") => (
+  const text = (key: "mercadoPago" | "siteTitle" | "businessName" | "phone" | "address" | "shippingFee" | "taxPercent" | "wholesaleMinimumOrder", label: string, mode?: "tel" | "decimal") => (
     <label className="block text-sm font-medium">
       {label}
       <input className="field mt-1 w-full tabular-nums" inputMode={mode} value={form[key]} onChange={(e) => update({ [key]: e.target.value })} />
@@ -123,8 +112,8 @@ function SettingsEditor({ initial }: { initial: StoreSettings }) {
           ))}
           <p className="text-xs font-normal text-muted">Sube las imágenes y después pulsa Guardar.</p>
         </fieldset>
-        {text("phone", "Teléfono", "tel")}
-        {text("address", "Dirección")}
+        {text("phone", "WhatsApp del negocio (con código de país)", "tel")}
+        {text("address", "Dirección del local")}
         <label className="block text-sm font-medium">
           Moneda
           <select className="field mt-1 w-full" value={form.currency} onChange={(e) => update({ currency: e.target.value })}>
@@ -134,15 +123,14 @@ function SettingsEditor({ initial }: { initial: StoreSettings }) {
         <p className="text-xs text-muted">Cambiar la moneda no convierte los precios ya cargados.</p>
       </Group>
 
-      <Group title="Textos de la página de ayuda">
+      <Group title="Cobro">
         <label className="block text-sm font-medium">
-          Horarios de entrega
-          <textarea className="field mt-1 min-h-20 w-full py-2" maxLength={500} value={form.deliveryHours} onChange={(e) => update({ deliveryHours: e.target.value })} />
+          Datos bancarios para transferencias
+          <textarea className="field mt-1 min-h-24 w-full py-2" maxLength={500} placeholder={"Banco, tipo y número de cuenta, titular"}
+            value={form.bankDetails} onChange={(e) => update({ bankDetails: e.target.value })} />
         </label>
-        <label className="block text-sm font-medium">
-          Condiciones de compra
-          <textarea className="field mt-1 min-h-28 w-full py-2" maxLength={2000} value={form.purchaseTerms} onChange={(e) => update({ purchaseTerms: e.target.value })} />
-        </label>
+        {text("mercadoPago", "Link de pago o alias de Mercado Pago")}
+        <p className="text-xs text-muted">Se muestran al cliente al confirmar su pedido y en el mensaje de WhatsApp. No escribas contraseñas ni claves.</p>
       </Group>
 
       <Group title="Envíos, impuesto y mínimos">
@@ -153,29 +141,6 @@ function SettingsEditor({ initial }: { initial: StoreSettings }) {
           Los precios ya incluyen el impuesto
         </label>
         {text("wholesaleMinimumOrder", "Pedido mínimo mayorista", "decimal")}
-      </Group>
-
-      <Group title="Métodos de pago">
-        {PAYMENTS.map(([method, label, note]) => (
-          <label key={method} className="flex min-h-11 items-center gap-3 text-sm font-medium">
-            <input type="checkbox" className="size-5" checked={form.paymentMethods[method]}
-              onChange={(e) => update({ paymentMethods: { ...form.paymentMethods, [method]: e.target.checked } })} />
-            <span>{label}{note && <span className="block text-xs font-normal text-muted">{note}</span>}</span>
-          </label>
-        ))}
-      </Group>
-
-      <Group title="Mensaje de WhatsApp">
-        {text("alertsPhone", "WhatsApp que recibe avisos de pedidos", "tel")}
-        <p className="text-xs text-muted">Al confirmar, el cliente puede avisar a este número. No se envían mensajes automáticos.</p>
-        <textarea className="field min-h-24 w-full py-2" aria-label="Mensaje de WhatsApp" maxLength={500}
-          value={form.whatsappTemplate} onChange={(e) => update({ whatsappTemplate: e.target.value })} />
-        <p className="text-xs text-muted">Admite {"{cliente}, {pedido}, {total} y {estado}"}.</p>
-        {link && (
-          <p className="rounded-xl bg-surface p-3 text-sm" aria-label="Vista previa">
-            {new URL(link).searchParams.get("text")}
-          </p>
-        )}
       </Group>
 
       <div className="flex flex-wrap items-center gap-3">

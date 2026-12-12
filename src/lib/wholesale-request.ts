@@ -6,7 +6,10 @@ export interface WholesaleRequestInput {
   contactName: string;
   phone: string;
   address: string;
-  activity: string;
+  /** RUT o datos fiscales. */
+  taxId?: string;
+  /** Mensaje o volumen estimado de compra. */
+  notes?: string;
 }
 
 export interface WholesaleRequest extends WholesaleRequestInput {
@@ -20,15 +23,16 @@ export const NO_REQUESTS: WholesaleRequest[] = [];
 export function parseWholesaleRequest(body: unknown): WholesaleRequestInput | null {
   if (typeof body !== "object" || body === null) return null;
   const data = body as Record<string, unknown>;
-  const text = (key: string) => {
-    const value = data[key];
-    return typeof value === "string" && value.trim() && value.length <= 200 ? value.trim() : null;
+  const text = (key: string, max = 200) => {
+    const value = data[key] ?? "";
+    return typeof value === "string" && value.length <= max ? value.trim() : null;
   };
   const businessName = text("businessName");
   const contactName = text("contactName");
   const address = text("address");
-  const activity = text("activity");
+  const taxId = text("taxId", 40);
+  const notes = text("notes", 500);
   const phone = normalizePhone(text("phone") ?? "");
-  if (!businessName || !contactName || !address || !activity || !phone) return null;
-  return { businessName, contactName, phone, address, activity };
+  if (!businessName || !contactName || !address || !phone || taxId === null || notes === null) return null;
+  return { businessName, contactName, phone, address, ...(taxId && { taxId }), ...(notes && { notes }) };
 }

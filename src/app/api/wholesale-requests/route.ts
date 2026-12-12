@@ -6,7 +6,7 @@ import { parseWholesaleRequest, type WholesaleRequest } from "@/lib/wholesale-re
 export async function POST(request: Request) {
   if (!isAdminConfigured()) return fail(503, "Las solicitudes no están configuradas.");
   const input = parseWholesaleRequest(await request.json().catch(() => null));
-  if (!input) return fail(400, "Completa todos los campos con un teléfono válido.");
+  if (!input) return fail(400, "Completa los campos obligatorios con un teléfono válido.");
 
   try {
     // Una solicitud por teléfono: reenviar no la duplica ni reabre una resuelta.

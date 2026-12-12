@@ -4,16 +4,9 @@ import Link from "next/link";
 import { LogoutIcon } from "@/components/Icons";
 import { homeFor, isStaffRole } from "@/lib/permissions";
 import { formatMoney } from "@/lib/pricing";
-import { ORDER_STATUS_LABELS, type PaymentTerms } from "@/types";
+import { ORDER_STATUS_LABELS } from "@/types";
 import { ProductCard } from "./ProductCard";
 import { useStore } from "./StoreProvider";
-
-const TERMS: Record<PaymentTerms, string> = {
-  prepaid: "Pago anticipado",
-  net_7: "Crédito 7 días",
-  net_15: "Crédito 15 días",
-  net_30: "Crédito 30 días",
-};
 
 export function AccountView() {
   const { user, sessionReady, orders, tier, products, settings, quantityOf, setQuantities, setCartOpen, logout } = useStore();
@@ -45,14 +38,9 @@ export function AccountView() {
       <section className="rounded-card bg-surface p-4">
         <h1 className="text-xl font-semibold">{user.businessName ?? user.displayName}</h1>
         <p className="text-sm text-muted">
-          {user.role === "wholesale" ? "Cliente mayorista" : "Cliente minorista"} · Nivel {tier}
+          {user.role === "wholesale" ? "Cliente mayorista" : "Cuenta del panel"} · Nivel {tier}
           {user.status === "suspended" && " · Cuenta suspendida"}
         </p>
-        {user.role === "wholesale" && (
-          <p className="mt-1 text-sm tabular-nums">
-            {TERMS[user.paymentTerms]} · Límite {formatMoney(user.creditLimit, settings)}
-          </p>
-        )}
         {isStaffRole(user.role) && (
           <Link href={homeFor(user.role)} className="btn-primary mt-3 mr-2">Panel de administración</Link>
         )}

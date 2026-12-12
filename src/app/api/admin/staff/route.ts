@@ -39,8 +39,6 @@ export async function POST(request: Request) {
 
     const profile: UserProfile = {
       priceTier: 1,
-      paymentTerms: "prepaid",
-      creditLimit: 0,
       favoriteProductIds: [],
       createdAt: Date.now(),
       ...current,

@@ -20,17 +20,17 @@ import { buildSeedOrders } from "@/data/orders";
 import { setCartQuantity } from "@/lib/cart";
 import {
   DEMO_KEYS, demoCategories, demoProducts, demoUserList, NO_CATEGORIES, NO_PRODUCTS,
-  NO_SETTINGS, NO_STATUS, withStatus,
+  NO_OFFERS, NO_SETTINGS, NO_STATUS, withStatus,
 } from "@/lib/demo-db";
 import { getFirebase, isFirebaseConfigured } from "@/lib/firebase";
 import { MY_ORDERS_KEY, NO_SAVED_ORDERS, rememberOrder } from "@/lib/my-orders";
 import { deliveryTotals, GUEST_ID, orderNumber } from "@/lib/order-number";
 import type { OrderRequest } from "@/lib/order-request";
-import { salesByProduct } from "@/lib/home";
-import { calculateTierPrice, effectiveTier, quoteOrder, type CartItem } from "@/lib/pricing";
+import { effectiveTier, priceProduct, quoteOrder, type CartItem } from "@/lib/pricing";
+import { toProduct } from "@/lib/products";
 import { DEMO_SESSION_KEY, signOut } from "@/lib/session";
 import { useStored } from "@/lib/storage";
-import type { Category, Order, Product, StoreSettings, UserProfile } from "@/types";
+import type { Category, FrontOffer, Order, Product, StoreSettings, UserProfile } from "@/types";
 
 interface Catalog {
   products: Product[];
@@ -43,15 +43,13 @@ const NO_ORDERS: Order[] = [];
 const NO_USERS: UserProfile[] = [];
 const NO_FAVORITES: Record<string, string[]> = {};
 
-// El historial de demostración no depende de la fecha para contar unidades.
-const SEED_ORDERS = buildSeedOrders(0).orders;
-
 const byName = (a: Product, b: Product) => a.name.localeCompare(b.name, "es");
 
 function useCatalog() {
   const [products, setProducts] = useState<Product[] | null>(null);
   const [categories, setCategories] = useState<Category[] | null>(null);
   const [settings, setSettings] = useState<StoreSettings | null>(null);
+  const [offers, setOffers] = useState<FrontOffer[] | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -64,7 +62,7 @@ function useCatalog() {
     const stops = [
       onSnapshot(
         query(collection(db, "products"), where("active", "==", true)),
-        (snap) => setProducts(snap.docs.map((d) => d.data() as Product).sort(byName)),
+        (snap) => setProducts(snap.docs.map((d) => toProduct(d.data())).sort(byName)),
         onError,
       ),
       onSnapshot(
@@ -73,6 +71,11 @@ function useCatalog() {
           setCategories(
             snap.docs.map((d) => d.data() as Category).sort((a, b) => a.sortOrder - b.sortOrder),
           ),
+        onError,
+      ),
+      onSnapshot(
+        doc(db, "settings", "offers"),
+        (snap) => setOffers((snap.data()?.items as FrontOffer[] | undefined) ?? NO_OFFERS),
         onError,
       ),
       onSnapshot(
@@ -85,7 +88,7 @@ function useCatalog() {
   }, []);
 
   if (!isFirebaseConfigured) return null;
-  const ready = products && categories && settings;
+  const ready = products && categories && settings && offers;
   // Colección vacía: se muestra el catálogo de muestra, sin permitir pedidos.
   const isSample = Boolean(ready) && products!.length === 0;
   return {
@@ -94,6 +97,7 @@ function useCatalog() {
     categories: isSample ? seedCategories : (categories ?? []),
     realCategories: categories ?? [],
     settings: settings ?? seedSettings,
+    offers: offers ?? NO_OFFERS,
     isSample,
   };
 }
@@ -148,13 +152,13 @@ function useLiveSession() {
   return { user, orders, ready };
 }
 
-/** Sesión, pedidos y stock del modo demostración (solo este navegador). */
+/** Sesión y pedidos del modo demostración (solo este navegador). */
 function useDemoStore() {
   const [userId] = useStored<string | null>(DEMO_SESSION_KEY, null);
   const [userChanges] = useStored(DEMO_KEYS.users, NO_USERS);
   const [placed, setPlaced] = useStored(DEMO_KEYS.orders, NO_ORDERS);
   const [statuses] = useStored(DEMO_KEYS.orderStatus, NO_STATUS);
-  const [storedProducts, setStoredProducts] = useStored(DEMO_KEYS.products, NO_PRODUCTS);
+  const [storedProducts] = useStored(DEMO_KEYS.products, NO_PRODUCTS);
   const [addedCategories] = useStored(DEMO_KEYS.categories, NO_CATEGORIES);
   const [favorites, setFavorites] = useStored("demo-favorites", NO_FAVORITES);
   const [storedSettings] = useStored(DEMO_KEYS.settings, NO_SETTINGS);
@@ -171,17 +175,16 @@ function useDemoStore() {
     ? { ...account, favoriteProductIds: favorites[account.id] ?? account.favoriteProductIds }
     : null;
 
-  const products = useMemo(() => {
-    const sold = salesByProduct(withStatus([...placed, ...SEED_ORDERS], statuses));
-    return demoProducts(storedProducts)
-      .filter((p) => p.active)
-      .map((p) => ({ ...p, salesCount: sold.get(p.id) ?? 0 }))
-      .sort(byName);
-  }, [storedProducts, placed, statuses]);
+  const products = useMemo(
+    () => demoProducts(storedProducts).filter((p) => p.active).sort(byName),
+    [storedProducts],
+  );
   const categories = useMemo(
     () => demoCategories(addedCategories).sort((a, b) => a.sortOrder - b.sortOrder),
     [addedCategories],
   );
+
+  const [offers] = useStored(DEMO_KEYS.offers, NO_OFFERS);
 
   return {
     user,
@@ -194,22 +197,18 @@ function useDemoStore() {
       categories,
       realCategories: categories,
       settings: storedSettings ?? seedSettings,
+      offers,
       isSample: false,
     },
     addOrder(order: Order) {
       setPlaced([order, ...placed]);
-      // El pedido descuenta stock, igual que el backend real.
-      setStoredProducts(
-        demoProducts(storedProducts).map((p) => {
-          const line = order.lines.find((l) => l.productId === p.id);
-          return line ? { ...p, stock: Math.max(0, p.stock - line.quantity) } : p;
-        }),
-      );
     },
-    nextSequence: placed.length + 1,
+    nextSequence: history.length + placed.length + 1,
     setFavorites: (id: string, ids: string[]) => setFavorites({ ...favorites, [id]: ids }),
   };
 }
+
+export type AccessTab = "pin" | "request";
 
 export type CheckoutInput = Pick<
   OrderRequest,
@@ -222,34 +221,30 @@ function useStoreValue() {
   const session = useLiveSession();
   const [cart, setCart] = useStored("cart", EMPTY_CART);
   const [cartOpen, setCartOpen] = useState(false);
+  // Pestaña del modal de acceso mayorista; null = cerrado.
+  const [access, setAccess] = useState<AccessTab | null>(null);
   const [myOrders, setMyOrders] = useStored(MY_ORDERS_KEY, NO_SAVED_ORDERS);
 
   const catalog: Catalog & {
+    offers: FrontOffer[];
     status: "loading" | "ready" | "error";
     realCategories: Category[];
     isSample: boolean;
   } = liveCatalog ?? demo.catalog;
-  const { categories, realCategories, settings, status, isSample } = catalog;
+  const { categories, realCategories, settings, offers, status, isSample } = catalog;
   // Una categoría oculta retira también sus productos de la tienda.
   const hidden = new Set(categories.filter((c) => !c.active).map((c) => c.id));
   const products = hidden.size ? catalog.products.filter((p) => !hidden.has(p.categoryId)) : catalog.products;
   const user = isFirebaseConfigured ? session.user : demo.user;
   const tier = effectiveTier(user);
-  const quote = quoteOrder({ items: cart, products, categories, settings, customer: user });
+  const quote = quoteOrder({ items: cart, products, categories, settings: { ...settings, offers }, customer: user });
 
   function setQuantity(productId: string, quantity: number) {
-    const stock = products.find((p) => p.id === productId)?.stock ?? 0;
-    setCart(setCartQuantity(cart, productId, quantity, stock));
+    setCart(setCartQuantity(cart, productId, quantity));
   }
 
   function setQuantities(items: CartItem[]) {
-    setCart(
-      items.reduce(
-        (next, { productId, quantity }) =>
-          setCartQuantity(next, productId, quantity, products.find((p) => p.id === productId)?.stock ?? 0),
-        cart,
-      ),
-    );
+    setCart(items.reduce((next, { productId, quantity }) => setCartQuantity(next, productId, quantity), cart));
   }
 
   async function toggleFavorite(productId: string) {
@@ -278,13 +273,13 @@ function useStoreValue() {
       const now = Date.now();
       const order: Order = {
         id: input.requestId,
-        number: orderNumber(new Date(now).getFullYear(), demo.nextSequence),
+        number: orderNumber(demo.nextSequence),
         customerId: account?.id ?? GUEST_ID,
         customerName: account ? account.businessName || account.displayName : input.customerName!,
         customerPhone: account?.phone ?? input.customerPhone,
         customerType: account ? "wholesale" : "guest",
         priceTier: quote.tier,
-        status: "pending",
+        status: "pending_payment",
         lines: quote.lines,
         totals: deliveryTotals(quote.totals, input.deliveryAddress),
         paymentMethod: input.paymentMethod,
@@ -321,11 +316,12 @@ function useStoreValue() {
     realCategories,
     isSample,
     settings,
+    offers,
     user,
     sessionReady: isFirebaseConfigured ? session.ready : true,
     orders: isFirebaseConfigured ? session.orders : demo.orders,
     tier,
-    priceOf: (product: Product) => calculateTierPrice(product, tier, { settings, categories }),
+    priceOf: (product: Product) => priceProduct(product, tier, { ...settings, offers }),
     cart,
     cartCount: cart.reduce((sum, item) => sum + item.quantity, 0),
     quantityOf: (id: string) => cart.find((i) => i.productId === id)?.quantity ?? 0,
@@ -334,6 +330,8 @@ function useStoreValue() {
     quote,
     cartOpen,
     setCartOpen,
+    access,
+    setAccess,
     toggleFavorite,
     placeOrder,
     async logout() {
@@ -358,29 +356,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
 type Store = ReturnType<typeof useStoreValue>;
 
-const SEED_SALES = salesByProduct(SEED_ORDERS);
-const DEMO_SERVER_PRODUCTS = seedProducts
-  .map((p) => ({ ...p, salesCount: SEED_SALES.get(p.id) ?? 0 }))
-  .sort(byName);
+const DEMO_SERVER_PRODUCTS = [...seedProducts].sort(byName);
 const noSubscription = () => () => {};
 
 /** Lo que el servidor pudo renderizar: sin sesión, carrito ni ventas locales. */
 function serverView(store: Store): Store {
   const { isDemo } = store;
-  const context = { settings: seedSettings, categories: isDemo ? seedCategories : [] };
+  const categories = isDemo ? seedCategories : [];
   return {
     ...store,
     status: isDemo ? "ready" : "loading",
     products: isDemo ? DEMO_SERVER_PRODUCTS : [],
-    categories: context.categories,
-    realCategories: context.categories,
+    categories,
+    realCategories: categories,
     isSample: false,
     settings: seedSettings,
+    offers: NO_OFFERS,
     user: null,
     sessionReady: isDemo,
     orders: NO_ORDERS,
     tier: 1,
-    priceOf: (product: Product) => calculateTierPrice(product, 1, context),
+    priceOf: (product: Product) => priceProduct(product, 1, seedSettings),
     cart: EMPTY_CART,
     cartCount: 0,
     quantityOf: () => 0,

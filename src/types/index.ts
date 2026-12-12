@@ -4,7 +4,7 @@
  * Convenciones:
  * - Dinero: enteros en unidad mínima (centavos). Nunca decimales.
  * - Porcentajes: número de 0 a 100 (admite decimales, p. ej. 7.5).
- * - Fechas: milisegundos desde epoch (serializables entre cliente y servidor).
+ * - Fechas: milisegundos desde epoch.
  */
 
 export type Cents = number;
@@ -14,26 +14,22 @@ export const PRICE_TIERS = [1, 2, 3, 4, 5] as const;
 export type PriceTier = (typeof PRICE_TIERS)[number];
 
 export type StaffRole = "admin" | "picker" | "catalog";
-export type AccountRole = "retail" | "wholesale";
+export type UserRole = StaffRole | "wholesale";
 /** En un pedido, "guest" es una compra sin cuenta. */
-export type CustomerType = AccountRole | "guest";
-export type UserRole = StaffRole | AccountRole;
+export type CustomerType = "guest" | "wholesale";
 export type AccountStatus = "active" | "suspended";
 
-export type PaymentMethod = "transfer" | "cash_on_delivery" | "card_on_delivery" | "external_gateway";
-export type PaymentTerms = "prepaid" | "net_7" | "net_15" | "net_30";
+export type PaymentMethod = "mercado_pago" | "cash" | "check" | "transfer";
+export const PAYMENT_LABELS: Record<PaymentMethod, string> = {
+  mercado_pago: "Mercado Pago",
+  cash: "Efectivo",
+  check: "Cheque",
+  transfer: "Transferencia bancaria",
+};
+export const PAYMENT_METHODS = Object.keys(PAYMENT_LABELS) as PaymentMethod[];
 
-/** Descuento (%) de cada nivel. */
+/** Descuento (%) de cada nivel. El nivel 1 es el precio público. */
 export type TierDiscounts = Record<PriceTier, number>;
-
-/** Ajuste propio de un producto para un nivel: porcentaje o precio fijo. */
-export type TierOverride =
-  | { type: "percent"; value: number }
-  | { type: "price"; value: Cents };
-
-// ---------------------------------------------------------------------------
-// Colecciones
-// ---------------------------------------------------------------------------
 
 /** users/{uid} */
 export interface UserProfile {
@@ -47,8 +43,6 @@ export interface UserProfile {
   /** Formato E.164, p. ej. +15550100001 */
   phone?: string;
   address?: string;
-  paymentTerms: PaymentTerms;
-  creditLimit: Cents;
   favoriteProductIds: string[];
   createdAt: EpochMs;
   lastOrderAt?: EpochMs;
@@ -56,10 +50,7 @@ export interface UserProfile {
   lastLoginAt?: EpochMs;
 }
 
-/**
- * pinCredentials/{telefonoE164}
- * Solo accesible con Admin SDK: las reglas niegan todo acceso desde el cliente.
- */
+/** pinCredentials/{telefonoE164}: solo Admin SDK. */
 export interface PinCredential {
   uid: string;
   pinHash: string;
@@ -76,69 +67,57 @@ export interface Category {
   slug: string;
   sortOrder: number;
   active: boolean;
-  /** Sustituye el porcentaje global solo en los niveles indicados. */
-  tierDiscounts?: Partial<TierDiscounts>;
   imageUrl?: string;
   icon?: string;
 }
 
-/** products/{id} (lectura pública: no guardar aquí datos sensibles como el costo) */
+/** products/{id} (lectura pública) */
 export interface Product {
   id: string;
   name: string;
-  sku: string;
-  /** 13 dígitos con verificador GS1, único (ver eanIndex). */
-  ean13: string;
-  brand?: string;
-  /** Contenido neto, p. ej. "500 ml" o "1 kg". */
-  quantity?: string;
   categoryId: string;
   description: string;
-  /** Unidad de venta visible, p. ej. "Caja x 12". */
+  /** Presentación visible, p. ej. "Caja x 12" o "500 ml". */
   unit: string;
-  stock: number;
-  /** Umbral de alerta de quiebre de stock. */
-  minStock: number;
-  /** Precio de lista (Nivel 1). */
+  /** Precio público (Nivel 1). */
   basePrice: Cents;
-  tierOverrides?: Partial<Record<PriceTier, TierOverride>>;
   /** URLs externas (ImageKit.io). La primera es la principal. */
   imageUrls: string[];
+  /** PNG sin fondo de la foto principal, para las ofertas de portada. */
+  transparentImageUrl?: string;
   active: boolean;
-  /** Unidades vendidas (la mantiene el backend); ordena los más vendidos. */
-  salesCount?: number;
-  /** Visitas a la ficha; la tienda solo puede sumar de uno en uno. */
-  viewsCount?: number;
   createdAt: EpochMs;
   updatedAt: EpochMs;
 }
 
-/** productCosts/{productId} (solo admin) */
-export interface ProductCost {
+export type OfferCorner = "top-right" | "bottom-left" | "top-left" | "bottom-right";
+export type OfferTone = "amber" | "green" | "cobalt" | "red";
+
+export interface FrontOffer {
   productId: string;
-  cost: Cents;
+  badge: string;
+  /** Vacío: nombre del producto. */
+  title: string;
+  /** Vacío: presentación. */
+  subtitle: string;
+  /** Precio público durante la oferta. */
+  promoPrice?: Cents;
+  corner: OfferCorner;
+  tone: OfferTone;
 }
 
-export type OrderStatus =
-  | "pending"
-  | "preparing"
-  | "en_route"
-  | "delivered"
-  | "cancelled";
+export type OrderStatus = "pending_payment" | "paid" | "delivering" | "cancelled";
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
-  pending: "Pendiente",
-  preparing: "En Preparación",
-  en_route: "En Ruta",
-  delivered: "Entregado",
+  pending_payment: "Pendiente de Pago",
+  paid: "Pago Confirmado / Listo para Salir",
+  delivering: "En Reparto / Entregado",
   cancelled: "Cancelado",
 };
 
 /** Foto del producto y su precio en el momento de la compra. */
 export interface OrderLine {
   productId: string;
-  sku: string;
-  ean13: string;
   name: string;
   categoryId: string;
   unit: string;
@@ -150,7 +129,7 @@ export interface OrderLine {
 }
 
 export interface OrderTotals {
-  /** Suma a precio de lista. */
+  /** Suma a precio público. */
   listSubtotal: Cents;
   /** Ahorro por nivel de precio. */
   savings: Cents;
@@ -161,28 +140,6 @@ export interface OrderTotals {
   tax?: Cents;
   /** true: ya estaba dentro de los precios y no se suma al total. */
   taxIncluded?: boolean;
-}
-
-/** eanIndex/{ean13} (solo admin): garantiza que el código no se repita. */
-export interface EanIndexEntry {
-  productId: string;
-}
-
-/** ean_catalog/{ean13} (solo admin): caché de consultas externas. */
-export interface EanCatalogEntry {
-  ean13: string;
-  name: string;
-  brand?: string;
-  quantity?: string;
-  imageUrl?: string;
-  categorySuggested?: string;
-  source: "openfoodfacts" | "openproductsfacts";
-  fetchedAt: EpochMs;
-}
-
-/** counters/ean13 (solo admin): última secuencia usada en códigos internos. */
-export interface EanCounter {
-  last: number;
 }
 
 /** orders/{id} (se crea y modifica solo desde el backend) */
@@ -204,14 +161,6 @@ export interface Order {
   updatedAt: EpochMs;
 }
 
-/** orderCosts/{orderId} (solo admin): base del margen estimado. */
-export interface OrderCost {
-  orderId: string;
-  /** Costo unitario por productId al momento de la venta. */
-  unitCosts: Record<string, Cents>;
-  totalCost: Cents;
-}
-
 /** settings/store (lectura pública) */
 export interface StoreSettings {
   businessName: string;
@@ -222,6 +171,7 @@ export interface StoreSettings {
   /** Logo horizontal y si la cabecera lo muestra en lugar del icono y el título. */
   logoUrl?: string;
   headerStyle?: "name" | "logo";
+  /** WhatsApp del negocio. */
   phone: string;
   address: string;
   /** Código ISO 4217. */
@@ -234,14 +184,10 @@ export interface StoreSettings {
   taxIncluded?: boolean;
   wholesaleMinimumOrder: Cents;
   tierDiscounts: TierDiscounts;
-  paymentMethods: Record<PaymentMethod, boolean>;
-  /** Admite {pedido}, {cliente}, {total}, {estado}. */
-  whatsappTemplate: string;
-  /** Textos públicos de la página de ayuda. */
-  deliveryHours?: string;
-  purchaseTerms?: string;
   tierNames?: Partial<Record<PriceTier, string>>;
-  /** WhatsApp al que el cliente puede avisar su pedido. */
-  alertsPhone?: string;
+  /** Datos de la cuenta para transferencias. */
+  bankDetails?: string;
+  /** Link de pago o alias de Mercado Pago. */
+  mercadoPago?: string;
   maintenance?: boolean;
 }

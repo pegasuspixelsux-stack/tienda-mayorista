@@ -43,8 +43,6 @@ async function main() {
       priceTier: 1,
       displayName: account.displayName ?? email,
       email,
-      paymentTerms: "prepaid",
-      creditLimit: 0,
       favoriteProductIds: [],
       createdAt: Date.now(),
     },

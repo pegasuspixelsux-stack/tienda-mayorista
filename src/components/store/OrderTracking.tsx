@@ -43,7 +43,7 @@ export function OrderTracking() {
         e.preventDefault();
         void check(String(new FormData(e.currentTarget).get("number")));
       }}>
-        <input name="number" required aria-label="Número de orden" placeholder="ORD-2026-0001" className="field min-w-0 flex-1 uppercase" />
+        <input name="number" required aria-label="Número de orden" placeholder="ORD-1001" className="field min-w-0 flex-1 uppercase" />
         <button type="submit" className="btn-primary" disabled={busy}>Consultar</button>
       </form>
       {result && <p role="status" className="rounded-card bg-surface p-4 text-sm font-medium">{result}</p>}

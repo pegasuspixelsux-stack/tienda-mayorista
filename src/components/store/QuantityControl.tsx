@@ -11,8 +11,8 @@ export function QuantityControl({ product }: { product: Product }) {
 
   if (quantity === 0) {
     return (
-      <button type="button" className="btn-primary w-full" disabled={product.stock <= 0} onClick={() => setQuantity(product.id, 1)}>
-        {product.stock > 0 ? "Agregar" : "Agotado"}
+      <button type="button" className="btn-primary w-full" onClick={() => setQuantity(product.id, 1)}>
+        Agregar
       </button>
     );
   }
@@ -36,7 +36,7 @@ export function QuantityControl({ product }: { product: Product }) {
         }}
         onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
       />
-      <button type="button" className="btn-icon" aria-label="Una unidad más" disabled={quantity >= product.stock}
+      <button type="button" className="btn-icon" aria-label="Una unidad más"
         onClick={() => setQuantity(product.id, quantity + 1)}>
         <PlusIcon size={18} />
       </button>

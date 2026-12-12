@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { HeartIcon } from "@/components/Icons";
 import type { Product } from "@/types";
-import { Price, StockLabel } from "./Price";
+import { Price } from "./Price";
 import { ProductImage } from "./ProductImage";
 import { QuantityControl } from "./QuantityControl";
 import { useStore } from "./StoreProvider";
@@ -35,13 +35,9 @@ export function ProductCard({ product, layout }: { product: Product; layout: "li
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <Link href={`/producto/${product.id}`}>
           <h3 className={`line-clamp-2 font-medium leading-snug ${list ? "text-base" : "text-sm"}`}>{product.name}</h3>
-          <p className="text-xs text-muted tabular-nums">
-            {product.unit}
-            {list && ` · ${product.sku}`}
-          </p>
+          <p className="text-xs text-muted">{product.unit}</p>
         </Link>
         <Price product={product} />
-        <StockLabel product={product} />
         <div className="mt-auto">
           <QuantityControl product={product} />
         </div>

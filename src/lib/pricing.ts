@@ -4,14 +4,13 @@
  * Funciones puras: las usan la tienda (para mostrar) y el backend (para validar).
  * El backend debe llamar a quoteOrder con datos leídos de Firestore y nunca
  * confiar en importes enviados por el cliente.
- *
- * Prioridad por nivel: producto > categoría > configuración global.
  */
 
 import { PRICE_TIERS } from "../types";
 import type {
   Category,
   Cents,
+  FrontOffer,
   OrderLine,
   OrderTotals,
   PriceTier,
@@ -20,19 +19,9 @@ import type {
   TierDiscounts,
   UserProfile,
 } from "../types";
+import { promoPrices } from "./offers";
 
-export const DEFAULT_TIER_DISCOUNTS: TierDiscounts = {
-  1: 0,
-  2: 5,
-  3: 10,
-  4: 15,
-  5: 22,
-};
-
-export interface PricingContext {
-  settings: Pick<StoreSettings, "tierDiscounts">;
-  categories: readonly Category[];
-}
+export const DEFAULT_TIER_DISCOUNTS: TierDiscounts = { 1: 0, 2: 5, 3: 10, 4: 15, 5: 22 };
 
 export interface PriceResult {
   tier: PriceTier;
@@ -40,7 +29,8 @@ export interface PriceResult {
   unitPrice: Cents;
   discountPercent: number;
   savingsPerUnit: Cents;
-  source: "product" | "category" | "global";
+  /** El precio sale de una oferta de portada y no del nivel. */
+  promo: boolean;
 }
 
 type PricingCustomer = Pick<UserProfile, "status" | "priceTier">;
@@ -57,33 +47,16 @@ export function discountedPrice(basePrice: Cents, percent: number): Cents {
 }
 
 export function priceProduct(
-  product: Product,
+  product: Pick<Product, "id" | "basePrice">,
   tier: PriceTier,
-  { settings, categories }: PricingContext,
+  settings: Pick<StoreSettings, "tierDiscounts"> & { offers?: readonly FrontOffer[] },
 ): PriceResult {
-  const override = product.tierOverrides?.[tier];
-  const categoryPercent = categories.find((c) => c.id === product.categoryId)
-    ?.tierDiscounts?.[tier];
-
-  let unitPrice: Cents;
-  let source: PriceResult["source"];
-
-  if (override?.type === "price") {
-    unitPrice = Math.min(product.basePrice, Math.max(0, Math.round(override.value)));
-    source = "product";
-  } else if (override) {
-    unitPrice = discountedPrice(product.basePrice, override.value);
-    source = "product";
-  } else if (categoryPercent !== undefined) {
-    unitPrice = discountedPrice(product.basePrice, categoryPercent);
-    source = "category";
-  } else {
-    unitPrice = discountedPrice(product.basePrice, settings.tierDiscounts[tier]);
-    source = "global";
-  }
-
+  const tierPrice = discountedPrice(product.basePrice, settings.tierDiscounts[tier]);
+  // La oferta no se suma al nivel: se cobra el menor de los dos.
+  const offered = settings.offers && promoPrices(settings.offers)[product.id];
+  const promo = offered !== undefined && offered < tierPrice;
+  const unitPrice = promo ? offered : tierPrice;
   const savingsPerUnit = product.basePrice - unitPrice;
-
   return {
     tier,
     listPrice: product.basePrice,
@@ -91,26 +64,9 @@ export function priceProduct(
     discountPercent:
       product.basePrice > 0 ? Math.round((savingsPerUnit / product.basePrice) * 1000) / 10 : 0,
     savingsPerUnit,
-    source,
+    promo,
   };
 }
-
-/** Precio de un producto para el nivel de un cliente. Lo usa toda la tienda. */
-export function calculateTierPrice(
-  product: Product,
-  userTier: PriceTier,
-  context: PricingContext,
-): PriceResult {
-  return priceProduct(product, userTier, context);
-}
-
-export function priceAllTiers(product: Product, context: PricingContext): PriceResult[] {
-  return PRICE_TIERS.map((tier) => priceProduct(product, tier, context));
-}
-
-// ---------------------------------------------------------------------------
-// Cotización de carrito / pedido
-// ---------------------------------------------------------------------------
 
 export interface CartItem {
   productId: string;
@@ -122,7 +78,6 @@ export type QuoteIssue =
   | { code: "account_suspended" }
   | { code: "unavailable"; productId: string }
   | { code: "invalid_quantity"; productId: string }
-  | { code: "insufficient_stock"; productId: string; available: number }
   | { code: "below_wholesale_minimum"; minimum: Cents; subtotal: Cents };
 
 export interface Quote {
@@ -133,21 +88,22 @@ export interface Quote {
   issues: QuoteIssue[];
 }
 
-export interface QuoteInput extends PricingContext {
+export interface QuoteInput {
   items: readonly CartItem[];
   products: readonly Product[];
+  categories: readonly Category[];
   customer: (PricingCustomer & Pick<UserProfile, "role">) | null;
-  settings: Pick<StoreSettings, "tierDiscounts" | "shippingFee" | "wholesaleMinimumOrder" | "taxPercent" | "taxIncluded">;
+  settings: Pick<StoreSettings, "tierDiscounts" | "shippingFee" | "wholesaleMinimumOrder" | "taxPercent" | "taxIncluded"> & {
+    offers?: readonly FrontOffer[];
+  };
 }
 
-export function quoteOrder(input: QuoteInput): Quote {
-  const { items, products, customer, settings } = input;
+export function quoteOrder({ items, products, categories, customer, settings }: QuoteInput): Quote {
   const tier = effectiveTier(customer);
   const issues: QuoteIssue[] = [];
 
   if (customer?.status === "suspended") issues.push({ code: "account_suspended" });
 
-  // Se agrupan las líneas repetidas para que el stock se valide sobre el total.
   const quantities = new Map<string, number>();
   for (const { productId, quantity } of items) {
     if (!Number.isInteger(quantity) || quantity <= 0) {
@@ -160,19 +116,14 @@ export function quoteOrder(input: QuoteInput): Quote {
   const lines: OrderLine[] = [];
   for (const [productId, quantity] of quantities) {
     const product = products.find((p) => p.id === productId);
-    const hidden = input.categories.some((c) => c.id === product?.categoryId && !c.active);
+    const hidden = categories.some((c) => c.id === product?.categoryId && !c.active);
     if (!product || !product.active || hidden) {
       issues.push({ code: "unavailable", productId });
       continue;
     }
-    if (quantity > product.stock) {
-      issues.push({ code: "insufficient_stock", productId, available: product.stock });
-    }
-    const price = priceProduct(product, tier, input);
+    const price = priceProduct(product, tier, settings);
     lines.push({
       productId,
-      sku: product.sku,
-      ean13: product.ean13,
       name: product.name,
       categoryId: product.categoryId,
       unit: product.unit,
@@ -194,16 +145,8 @@ export function quoteOrder(input: QuoteInput): Quote {
   const included = settings.taxIncluded ?? false;
   const tax = Math.round((subtotal * rate) / (included ? 100 + rate : 100));
 
-  if (
-    customer?.role === "wholesale" &&
-    lines.length > 0 &&
-    subtotal < settings.wholesaleMinimumOrder
-  ) {
-    issues.push({
-      code: "below_wholesale_minimum",
-      minimum: settings.wholesaleMinimumOrder,
-      subtotal,
-    });
+  if (customer?.role === "wholesale" && lines.length > 0 && subtotal < settings.wholesaleMinimumOrder) {
+    issues.push({ code: "below_wholesale_minimum", minimum: settings.wholesaleMinimumOrder, subtotal });
   }
 
   return {

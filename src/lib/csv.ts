@@ -1,9 +1,7 @@
 /** Importador CSV: lectura y plan de cambios (sin escribir nada). */
 
-import { PRICE_TIERS } from "../types";
-import type { Category, Cents, Product, TierOverride } from "../types";
+import type { Category, Cents, Product } from "../types";
 import { slugify } from "./categories";
-import { validateEAN13 } from "./ean13";
 
 /** Excel suele guardar en Windows-1252: sin esto las tildes llegan rotas. */
 export function decodeCsv(bytes: BufferSource): string {
@@ -70,17 +68,12 @@ export function parseMoney(text: string): Cents | null {
   return Number(value) * 100 + Number((decimal?.[1] ?? "").padEnd(2, "0"));
 }
 
-export type ImportProduct = Omit<Product, "id" | "ean13" | "createdAt" | "updatedAt"> & {
-  id?: string;
-  /** Vacío en productos nuevos sin código: se genera uno interno al guardar. */
-  ean13: string;
-};
+export type ImportProduct = Omit<Product, "id" | "createdAt" | "updatedAt"> & { id?: string };
 
 export interface ImportItem {
   line: number;
   type: "create" | "update";
   product: ImportProduct;
-  cost?: Cents;
 }
 
 export interface ImportPlan {
@@ -91,17 +84,14 @@ export interface ImportPlan {
 }
 
 const YES = ["1", "si", "sí", "true", "activo"];
-const NO = ["0", "no", "false", "pausado"];
+const NO = ["0", "no", "false", "oculto"];
 
 export function planImport(
   rows: Record<string, string>[],
   { products, categories }: { products: readonly Product[]; categories: readonly Category[] },
 ): ImportPlan {
   const plan: ImportPlan = { items: [], errors: [], newCategories: [] };
-  const bySku = new Map(products.map((p) => [p.sku.toUpperCase(), p]));
-  const byEan = new Map(products.map((p) => [p.ean13, p]));
-  /** EAN → SKU que lo tendrá al terminar. */
-  const eanOwner = new Map(products.map((p) => [p.ean13, p.sku.toUpperCase()]));
+  const key = (name: string, unit: string) => `${slugify(name)}|${slugify(unit)}`;
   const seen = new Set<string>();
   const matched = new Set<string>();
   const added = new Map<string, Category>();
@@ -112,45 +102,25 @@ export function planImport(
     const line = index + 2; // la línea 1 es la cabecera
     const fail = (message: string) => void plan.errors.push({ line, message });
 
-    const sku = (row.sku ?? "").toUpperCase();
-    if (!sku) return fail("Falta el SKU.");
-    if (seen.has(sku)) return fail(`SKU ${sku} repetido en el archivo.`);
-    seen.add(sku);
+    const name = row.nombre ?? "";
+    if (!name) return fail("Falta el nombre.");
+    const presentation = row.presentacion ?? "";
+    const id = key(name, presentation);
+    if (seen.has(id)) return fail(`"${name}" está repetido en el archivo.`);
+    seen.add(id);
 
-    if (row.ean13 && !validateEAN13(row.ean13)) return fail(`EAN-13 no válido: "${row.ean13}".`);
-    // Se empareja por SKU y, si no existe, por código de barras.
-    const current = bySku.get(sku) ?? (row.ean13 ? byEan.get(row.ean13) : undefined);
-    if (row.ean13) {
-      const owner = eanOwner.get(row.ean13);
-      if (owner && owner !== sku && owner !== current?.sku.toUpperCase()) {
-        return fail(`El EAN-13 ${row.ean13} ya lo usa ${owner}.`);
-      }
-      if (owner && owner !== sku && seen.has(owner)) return fail(`El EAN-13 ${row.ean13} ya lo usa ${owner}.`);
-    }
-    if (current) {
-      if (matched.has(current.id)) return fail(`Otra fila ya actualiza "${current.name}".`);
-    }
+    // Se empareja por nombre y presentación; sin presentación, por un nombre único.
+    const sameName = products.filter((p) => slugify(p.name) === slugify(name));
+    const current =
+      sameName.find((p) => key(p.name, p.unit) === id) ??
+      (!presentation && sameName.length === 1 ? sameName[0] : undefined);
+    if (!presentation && sameName.length > 1) return fail(`Hay varios "${name}": indica la presentacion.`);
+    if (current && matched.has(current.id)) return fail(`Otra fila ya actualiza "${current.name}".`);
+
     const product: ImportProduct = current
-      ? { ...current, sku }
-      : {
-          sku,
-          ean13: "",
-          name: "",
-          categoryId: "",
-          description: "",
-          unit: "Unidad",
-          stock: 0,
-          minStock: 0,
-          basePrice: 0,
-          imageUrls: [],
-          active: true,
-        };
-
-    if (row.nombre || row.name) product.name = row.nombre || row.name;
+      ? { ...current }
+      : { name, categoryId: "", description: "", unit: presentation, basePrice: 0, imageUrls: [], active: true };
     if (row.descripcion) product.description = row.descripcion;
-    if (row.unidad) product.unit = row.unidad;
-    if (row.marca) product.brand = row.marca;
-    if (row.presentacion) product.quantity = row.presentacion;
 
     let category: Category | undefined;
     if (row.categoria) {
@@ -163,66 +133,33 @@ export function planImport(
       product.categoryId = category.id;
     }
 
-    for (const [column, key] of [["stock", "stock"], ["stock_minimo", "minStock"]] as const) {
-      if (!row[column]) continue;
-      if (!/^\d+$/.test(row[column])) return fail(`${column} debe ser un entero positivo.`);
-      product[key] = Number(row[column]);
-    }
-
     if (row.precio) {
-      const price = parseMoney(row.precio);
+      const price: Cents | null = parseMoney(row.precio);
       if (price === null) return fail(`Precio no válido: "${row.precio}".`);
       product.basePrice = price;
     }
-    let cost: Cents | undefined;
-    if (row.costo) {
-      const parsed = parseMoney(row.costo);
-      if (parsed === null) return fail(`Costo no válido: "${row.costo}".`);
-      cost = parsed;
+    if (row.foto) {
+      if (!row.foto.startsWith("https://")) return fail("foto debe ser una URL https.");
+      if (row.foto !== product.imageUrls[0]) delete product.transparentImageUrl;
+      product.imageUrls = [row.foto, ...product.imageUrls.slice(1)];
     }
-
-    const overrides: Partial<Record<number, TierOverride>> = { ...product.tierOverrides };
-    for (const tier of PRICE_TIERS) {
-      const text = row[`nivel${tier}`];
-      if (!text) continue;
-      // "10%" es un descuento; "85" es el precio final de ese nivel.
-      if (text.endsWith("%")) {
-        const percent = Number(text.slice(0, -1).trim().replace(",", "."));
-        if (!(percent >= 0 && percent <= 100)) return fail(`nivel${tier}: el descuento debe estar entre 0% y 100%.`);
-        overrides[tier] = { type: "percent", value: percent };
-      } else {
-        const price = parseMoney(text);
-        if (price === null) return fail(`nivel${tier}: precio no válido "${text}".`);
-        overrides[tier] = { type: "price", value: price };
-      }
-    }
-    if (Object.keys(overrides).length > 0) product.tierOverrides = overrides;
-
-    if (row.ean13) product.ean13 = row.ean13;
-
-    if (row.imagen) {
-      if (!row.imagen.startsWith("https://")) return fail("imagen debe ser una URL https.");
-      product.imageUrls = [row.imagen, ...product.imageUrls.slice(1)];
-    }
-
     if (row.activo) {
       const value = row.activo.toLowerCase();
       if (!YES.includes(value) && !NO.includes(value)) return fail("activo debe ser sí o no.");
       product.active = YES.includes(value);
     }
 
-    if (!current && (!product.name || !product.categoryId || !row.precio)) {
-      return fail("Un producto nuevo necesita nombre, categoria y precio.");
+    if (!current && (!product.categoryId || !row.precio)) {
+      return fail("Un producto nuevo necesita categoria y precio.");
     }
 
-    if (product.ean13) eanOwner.set(product.ean13, sku);
     if (current) matched.add(current.id);
     if (category && !categories.includes(category) && !added.has(category.id)) {
       added.set(category.id, category);
       plan.newCategories.push(category);
       lastOrder = category.sortOrder;
     }
-    plan.items.push({ line, type: current ? "update" : "create", product, cost });
+    plan.items.push({ line, type: current ? "update" : "create", product });
   });
 
   return plan;

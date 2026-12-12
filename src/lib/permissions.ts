@@ -14,23 +14,21 @@ export const isActiveStaff = <T extends Pick<UserProfile, "role" | "status">>(
   user: T | null,
 ): user is T & { role: StaffRole } => !!user && isStaffRole(user.role) && user.status === "active";
 
-export type Section =
-  | "orders" | "products" | "categories" | "customers" | "levels" | "team" | "insights" | "settings";
+export type Section = "orders" | "products" | "categories" | "customers" | "levels" | "team" | "settings";
 
 export const SECTIONS: { id: Section; href: string; label: string }[] = [
   { id: "orders", href: "/admin", label: "Pedidos" },
-  { id: "products", href: "/admin/productos", label: "Productos" },
+  { id: "products", href: "/admin/productos", label: "Catálogo de Productos" },
   { id: "categories", href: "/admin/categorias", label: "Categorías" },
   { id: "customers", href: "/admin/clientes", label: "Clientes Mayoristas" },
-  { id: "levels", href: "/admin/niveles", label: "Niveles de Precios" },
+  { id: "levels", href: "/admin/niveles", label: "Niveles de Descuento" },
   { id: "team", href: "/admin/usuarios", label: "Usuarios del Tablero" },
-  { id: "insights", href: "/admin/inteligencia", label: "Inteligencia" },
   { id: "settings", href: "/admin/configuracion", label: "Configuración" },
 ];
 
 const ACCESS: Record<StaffRole, readonly Section[]> = {
   admin: SECTIONS.map((s) => s.id),
-  picker: ["orders", "products"],
+  picker: ["orders"],
   catalog: ["products", "categories"],
 };
 
@@ -46,7 +44,5 @@ export function sectionOf(path: string): Section | null {
 
 export function canAccess(role: StaffRole, path: string): boolean {
   const section = sectionOf(path);
-  if (!section || !canSee(role, section)) return false;
-  // Sin permiso de edición solo se ve el listado de productos.
-  return section !== "products" || canEditCatalog(role) || path === "/admin/productos";
+  return !!section && canSee(role, section);
 }

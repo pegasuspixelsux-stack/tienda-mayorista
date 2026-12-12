@@ -5,7 +5,7 @@
  *     FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 \
  *     FIREBASE_PROJECT_ID=demo-tienda npm run seed
  *
- *   Proyecto real (solo comercio, categorías, productos y costos):
+ *   Proyecto real (solo comercio, categorías y productos):
  *     npm run seed -- --project=<id-del-proyecto>
  *
  * En un proyecto real nunca se crean cuentas demo: sus credenciales son públicas.
@@ -14,7 +14,7 @@
 import { applicationDefault, cert, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
-import { seedCategories, seedProductCosts, seedProducts, seedSettings } from "../src/data/catalog";
+import { seedCategories, seedProducts, seedSettings } from "../src/data/catalog";
 import { buildSeedOrders } from "../src/data/orders";
 import { hashPin } from "../src/lib/firebase-server/pin";
 
@@ -69,16 +69,13 @@ async function main() {
     ["settings/store", seedSettings],
     ...seedCategories.map((c): [string, object] => [`categories/${c.id}`, c]),
     ...seedProducts.map((p): [string, object] => [`products/${p.id}`, p]),
-    ...seedProducts.map((p): [string, object] => [`eanIndex/${p.ean13}`, { productId: p.id }]),
-    ["counters/ean13", { last: seedProducts.length }],
-    ...seedProductCosts.map((c): [string, object] => [`productCosts/${c.productId}`, c]),
   ]);
   console.log(`Catálogo: ${seedProducts.length} productos, ${seedCategories.length} categorías.`);
 
   if (!emulated) return;
 
   const pepper = process.env.PIN_PEPPER || "pepper-solo-para-emulador";
-  const { users, orders, orderCosts } = buildSeedOrders(Date.now());
+  const { users, orders } = buildSeedOrders(Date.now());
   const auth = getAuth();
 
   for (const user of users) {
@@ -112,7 +109,6 @@ async function main() {
         },
       ]),
     ...orders.map((o): [string, object] => [`orders/${o.id}`, o]),
-    ...orderCosts.map((c): [string, object] => [`orderCosts/${c.orderId}`, c]),
   ]);
   console.log(`Demo: ${users.length} usuarios, ${orders.length} pedidos.`);
   console.log(`Contraseña: ${DEMO_PASSWORD} · PIN mayorista: ${DEMO_PIN}`);

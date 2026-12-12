@@ -2,29 +2,23 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CloseIcon, PlusIcon } from "@/components/Icons";
-import { parseMoney } from "@/lib/csv";
-import { parseCustomer, PAYMENT_TERMS_LABELS } from "@/lib/customer-request";
+import { parseCustomer } from "@/lib/customer-request";
 import { normalizePhone } from "@/lib/phone";
 import { formatMoney } from "@/lib/pricing";
 import { tierName } from "@/lib/tiers";
-import { PRICE_TIERS, type AccountRole, type UserProfile } from "@/types";
+import { PRICE_TIERS, type UserProfile } from "@/types";
 import { useAdmin } from "./AdminProvider";
 import { RequestsInbox } from "./RequestsInbox";
 
 export function CustomersView() {
   const { users, settings, requests } = useAdmin();
-  // Si hay solicitudes esperando, se muestran primero.
-  const [chosen, setView] = useState<"requests" | "customers" | null>(null);
-  // La elección queda fija: al aprobar la última no se debe perder el PIN de la vista.
-  if (chosen === null && requests.length > 0) setView("requests");
-  const view = chosen ?? "customers";
   const [text, setText] = useState("");
   // null = cerrado; "new" = alta.
   const [editing, setEditing] = useState<UserProfile | "new" | null>(null);
   const query = text.trim().toLowerCase();
   const visible = users
     .filter((u) => u.role === "wholesale")
-    .filter((u) => !query || `${u.displayName} ${u.businessName ?? ""} ${u.phone ?? ""} ${u.email ?? ""}`.toLowerCase().includes(query))
+    .filter((u) => !query || `${u.displayName} ${u.businessName ?? ""} ${u.phone ?? ""}`.toLowerCase().includes(query))
     .sort((a, b) => (a.businessName ?? a.displayName).localeCompare(b.businessName ?? b.displayName, "es"));
   const date = new Intl.DateTimeFormat(settings.locale, { dateStyle: "medium" });
 
@@ -34,17 +28,18 @@ export function CustomersView() {
         <h1 className="text-2xl font-semibold">Clientes Mayoristas</h1>
         <button type="button" className="btn-primary" onClick={() => setEditing("new")}><PlusIcon size={18} />Nuevo mayorista</button>
       </div>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" aria-pressed={view === "requests"} className="chip aria-pressed:bg-ink aria-pressed:text-white" onClick={() => setView("requests")}>
-          Solicitudes Pendientes{requests.length > 0 && ` (${requests.length})`}
-        </button>
-        <button type="button" aria-pressed={view === "customers"} className="chip aria-pressed:bg-ink aria-pressed:text-white" onClick={() => setView("customers")}>
-          Mayoristas
-        </button>
-      </div>
-      {view === "requests" ? <RequestsInbox /> : (
-      <>
-      <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Nombre, teléfono o correo" aria-label="Buscar clientes" className="field w-full" />
+      <section aria-label="Solicitudes de Cuenta Mayorista" className="space-y-2 rounded-card bg-surface p-3">
+        <h2 className="flex items-center gap-2 text-lg font-semibold">
+          Solicitudes de Cuenta Mayorista
+          <span aria-label={`${requests.length} pendientes`}
+            className={`rounded-full px-2 text-xs leading-6 font-semibold text-white tabular-nums ${requests.length ? "bg-danger" : "bg-muted"}`}>
+            {requests.length}
+          </span>
+        </h2>
+        <RequestsInbox />
+      </section>
+      <h2 className="pt-2 text-lg font-semibold">Mayoristas activos y suspendidos</h2>
+      <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Nombre, comercio o teléfono" aria-label="Buscar clientes" className="field w-full" />
       <ul className="overflow-hidden rounded-card border border-hairline">
         {visible.map((user) => (
           <li key={user.id} className="border-b border-hairline last:border-0">
@@ -52,7 +47,7 @@ export function CustomersView() {
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium">{user.businessName ?? user.displayName}</span>
                 <span className="block truncate text-xs text-muted tabular-nums">
-                  {[user.businessName && user.displayName, user.phone ?? user.email].filter(Boolean).join(" · ")}
+                  {[user.businessName && user.displayName, user.phone].filter(Boolean).join(" · ")}
                 </span>
                 <span className="block text-xs text-muted tabular-nums">
                   {user.lastOrderAt ? `Último pedido ${date.format(user.lastOrderAt)}` : "Sin pedidos"}
@@ -63,15 +58,12 @@ export function CustomersView() {
                 <span className={`mt-1 block font-medium ${user.status === "active" ? "text-success" : "text-danger"}`}>
                   {user.status === "active" ? "Activo" : "Suspendido"}
                 </span>
-                {user.creditLimit > 0 && <span className="block text-muted tabular-nums">{formatMoney(user.creditLimit, settings)}</span>}
               </span>
             </button>
           </li>
         ))}
         {visible.length === 0 && <li className="p-6 text-center text-muted">Sin clientes.</li>}
       </ul>
-      </>
-      )}
       {editing && <CustomerDialog user={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
     </div>
   );
@@ -81,7 +73,6 @@ function CustomerDialog({ user, onClose }: { user?: UserProfile; onClose: () => 
   const { saveCustomer, settings, orders } = useAdmin();
   const own = user ? orders.filter((o) => o.customerId === user.id && o.status !== "cancelled") : [];
   const dialog = useRef<HTMLDialogElement>(null);
-  const role: AccountRole = "wholesale";
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -95,8 +86,6 @@ function CustomerDialog({ user, onClose }: { user?: UserProfile; onClose: () => 
 
     const phone = value("phone") ? normalizePhone(value("phone")) : "";
     if (phone === null) return setError("Teléfono no válido.");
-    const creditLimit = value("creditLimit") ? parseMoney(value("creditLimit")) : 0;
-    if (creditLimit === null) return setError("Límite de crédito no válido.");
     const pin = value("pin");
     if (pin && !/^\d{4}$/.test(pin)) return setError("El PIN debe tener 4 dígitos.");
 
@@ -105,17 +94,13 @@ function CustomerDialog({ user, onClose }: { user?: UserProfile; onClose: () => 
       displayName: value("displayName"),
       businessName: value("businessName"),
       phone,
-      email: value("email"),
       address: value("address"),
-      role,
       priceTier: Number(value("priceTier")),
-      paymentTerms: value("paymentTerms"),
-      creditLimit,
       status: value("status"),
       pin,
     });
     if (!input) {
-      return setError("Un mayorista necesita nombre, teléfono y, al darlo de alta, PIN. Revisa también el correo.");
+      return setError("Un mayorista necesita nombre, teléfono y, al darlo de alta, PIN.");
     }
 
     setBusy(true);
@@ -139,7 +124,6 @@ function CustomerDialog({ user, onClose }: { user?: UserProfile; onClose: () => 
         <label className="block">Nombre de contacto<input name="displayName" required defaultValue={user?.displayName} className="field mt-1 w-full" /></label>
         <label className="block">Negocio<input name="businessName" defaultValue={user?.businessName} className="field mt-1 w-full" /></label>
         <label className="block">Teléfono<input name="phone" type="tel" required defaultValue={user?.phone} className="field mt-1 w-full" /></label>
-        <label className="block">Correo (opcional)<input name="email" type="email" defaultValue={user?.email} className="field mt-1 w-full" /></label>
         <label className="block">Dirección<input name="address" defaultValue={user?.address} className="field mt-1 w-full" /></label>
         <div className="grid grid-cols-2 gap-3">
           <label className="block">Nivel de precio
@@ -152,14 +136,6 @@ function CustomerDialog({ user, onClose }: { user?: UserProfile; onClose: () => 
               <option value="active">Activo</option>
               <option value="suspended">Suspendido</option>
             </select>
-          </label>
-          <label className="block">Condición de pago
-            <select name="paymentTerms" defaultValue={user?.paymentTerms ?? "prepaid"} className="field mt-1 w-full">
-              {Object.entries(PAYMENT_TERMS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-          </label>
-          <label className="block">Límite de crédito
-            <input name="creditLimit" inputMode="decimal" defaultValue={user ? (user.creditLimit / 100).toFixed(2) : ""} className="field mt-1 w-full" />
           </label>
         </div>
         <label className="block">{user ? "Nuevo PIN (vacío = no cambiar)" : "PIN de 4 dígitos"}

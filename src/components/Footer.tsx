@@ -2,8 +2,7 @@
 
 /** Pie de la tienda: volver arriba, accesos directos y entrada a administración. */
 import Link from "next/link";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
-import { ExpressScan, type ScanState } from "@/components/home/ExpressScan";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { LockIcon } from "@/components/Icons";
 import { useStore } from "@/components/store/StoreProvider";
 
@@ -12,7 +11,6 @@ const itemClass = "flex min-h-11 items-center text-left text-sm text-muted hover
 
 export function Footer() {
   const { settings } = useStore();
-  const [scan, setScan] = useState<ScanState>({ open: false });
   // El año se conoce en el navegador, no al prerenderizar.
   const year = useSyncExternalStore(noSubscription, () => new Date().getFullYear(), () => null);
   const phone = settings.phone.replace(/\D/g, "");
@@ -28,18 +26,15 @@ export function Footer() {
         <Column title="Explorar">
           <Link href="/" className={itemClass}>Inicio</Link>
           <Link href="/?ver=ofertas" className={itemClass}>Ofertas del Día</Link>
-          <Link href="/#mas-vendidos" className={itemClass}>Más Vendidos</Link>
           <Link href="/categorias" className={itemClass}>Todas las Categorías</Link>
         </Column>
         <Column title="Mi Cuenta">
           <Link href="/pedido" className={itemClass}>Seguir mi pedido</Link>
           <Link href="/cuenta#favoritos" className={itemClass}>Listas de Favoritos</Link>
-          <button type="button" className={itemClass} onClick={() => setScan({ open: true })}>Escáner Rápido EAN-13</button>
           <Link href="/acceso" className={itemClass}>Acceso Mayorista (PIN)</Link>
-          <Link href="/acceso?tab=solicitar" className={itemClass}>Solicitar Cuenta Mayorista</Link>
+          <Link href="/solicitar-cuenta" className={itemClass}>Solicitar Cuenta Mayorista</Link>
         </Column>
         <Column title="Atención y Pedidos">
-          <Link href="/ayuda#horarios" className={itemClass}>Horarios de entrega</Link>
           <Link href="/ayuda#condiciones" className={itemClass}>Condiciones de compra</Link>
           {phone && <a href={`https://wa.me/${phone}`} target="_blank" rel="noreferrer" className={itemClass}>Contacto por WhatsApp</a>}
         </Column>
@@ -54,8 +49,6 @@ export function Footer() {
           </Link>
         </div>
       </div>
-
-      <ExpressScan state={scan} onChange={setScan} />
     </footer>
   );
 }

@@ -22,7 +22,7 @@ export function RequestsInbox() {
   const { requests, requestsFailed, settings } = useAdmin();
   const [approved, setApproved] = useState<Approved[]>([]);
   const message = (a: Approved) =>
-    `Hola ${a.name}, tu cuenta mayorista en ${settings.businessName} está activa.\nEntra en ${window.location.origin}/acceso con tu teléfono y el PIN ${a.pin}.`;
+    `Hola ${a.name}, ya activamos tu cuenta mayorista en ${settings.businessName}. Ingresá con tu teléfono y el PIN: ${a.pin}\n${window.location.origin}/acceso`;
 
   return (
     <div className="space-y-3">
@@ -32,7 +32,7 @@ export function RequestsInbox() {
           <p className="text-muted">El PIN no se vuelve a mostrar: envíalo ahora.</p>
           <a className="btn-primary mt-2" target="_blank" rel="noreferrer"
             href={`https://wa.me/${a.phone.replace(/\D/g, "")}?text=${encodeURIComponent(message(a))}`}>
-            Enviar PIN por WhatsApp
+            Enviar Acceso por WhatsApp
           </a>
         </div>
       ))}
@@ -58,12 +58,8 @@ function RequestCard({ request, onApproved }: { request: WholesaleRequest; onApp
       displayName: request.contactName,
       businessName: request.businessName,
       phone: request.phone,
-      email: "",
       address: request.address,
-      role: "wholesale",
       priceTier: tier,
-      paymentTerms: "prepaid",
-      creditLimit: 0,
       status: "active",
       pin,
     });
@@ -81,7 +77,7 @@ function RequestCard({ request, onApproved }: { request: WholesaleRequest; onApp
   }
 
   async function reject() {
-    if (!confirm(`¿Rechazar la solicitud de ${request.businessName}?`)) return;
+    if (!confirm(`¿Archivar la solicitud de ${request.businessName}?`)) return;
     setBusy(true);
     await resolveRequest(request.phone, "rejected").catch((cause: Error) => {
       setError(cause.message);
@@ -95,7 +91,8 @@ function RequestCard({ request, onApproved }: { request: WholesaleRequest; onApp
       <p className="text-muted">
         {request.contactName} · <span className="tabular-nums">{request.phone}</span> · {request.address}
       </p>
-      <p>Rubro o volumen: {request.activity}</p>
+      {request.taxId && <p>RUT / datos fiscales: {request.taxId}</p>}
+      {request.notes && <p>{request.notes}</p>}
       <p className="text-xs text-muted">{new Intl.DateTimeFormat(settings.locale, { dateStyle: "medium" }).format(request.createdAt)}</p>
       <div className="flex flex-wrap items-end gap-3">
         <label className="font-medium">Nivel de precio
@@ -106,8 +103,8 @@ function RequestCard({ request, onApproved }: { request: WholesaleRequest; onApp
         <label className="font-medium">PIN
           <input value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))} inputMode="numeric" className="field mt-1 block w-24 tabular-nums" />
         </label>
-        <button type="submit" className="btn-primary" disabled={busy}>{busy ? "Un momento…" : "Aprobar y Activar"}</button>
-        <button type="button" className="btn-secondary" disabled={busy} onClick={() => void reject()}>Rechazar</button>
+        <button type="submit" className="btn-primary" disabled={busy}>{busy ? "Un momento…" : "Aprobar y Crear Cuenta"}</button>
+        <button type="button" className="btn-secondary" disabled={busy} onClick={() => void reject()}>Rechazar / Archivar</button>
       </div>
       {error && <p role="alert" className="text-danger">{error}</p>}
     </form>
