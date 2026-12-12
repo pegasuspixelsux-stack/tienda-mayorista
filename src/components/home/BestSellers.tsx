@@ -24,7 +24,7 @@ export function BestSellers() {
   if (items.length === 0) return null;
 
   return (
-    <section className="-mx-4 bg-surface px-4 py-4 md:mx-0 md:rounded-2xl">
+    <section id="mas-vendidos" className="scroll-mt-28 -mx-4 bg-surface px-4 py-4 md:mx-0 md:rounded-2xl">
       <h2 className="text-lg font-semibold">{mine ? `Más vendidos en tu rubro: ${mine.name}` : "Más vendidos"}</h2>
       <ol className={`${carousel} -mx-4 mt-3 scroll-px-4 px-4`}>
         {items.map((product, index) => (

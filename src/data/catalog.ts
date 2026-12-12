@@ -138,6 +138,8 @@ const credit = (paymentTerms: PaymentTerms, creditLimit: number) => ({ paymentTe
 
 export const seedUsers: UserProfile[] = [
   user("admin", "admin", 1, "Administración", "01"),
+  user("deposito", "picker", 1, "Pablo Depósito", "02"),
+  user("catalogo", "catalog", 1, "Carla Catálogo", "03"),
   user("cliente-ana", "retail", 1, "Ana Torres", "11", { address: "Calle Olmo 45" }),
   user("cliente-luis", "retail", 1, "Luis Méndez", "12", { address: "Pasaje Río 8" }),
   user("may-esquina", "wholesale", 2, "Rosa Peña", "21", {

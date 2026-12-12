@@ -15,14 +15,18 @@ import {
   type ConfirmationResult,
   type User,
 } from "firebase/auth";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
 import type { UserProfile } from "@/types";
 import { DEMO_KEYS, demoUserList, NO_PINS, NO_USERS } from "./demo-db";
-import { getFirebase, isFirebaseConfigured } from "./firebase";
+import { getFirebase, isFirebaseConfigured, withIsolatedSession } from "./firebase";
+import { isActiveStaff, isStaffRole } from "./permissions";
 import { readStored, writeStored } from "./storage";
 
 export const DEMO_PASSWORD = "demo-1234";
 export const DEMO_PIN = "1234";
+export const DEMO_ADMIN_EMAIL = "admin@demo.example";
+export const NOT_ADMIN = "Cuenta sin permisos de administración.";
+const ADMIN_ONLY_PANEL = "Esta cuenta es de administración: entra desde /admin/login.";
 export const DEMO_SESSION_KEY = "demo-session";
 const demoUsers = () => demoUserList(readStored(DEMO_KEYS.users, NO_USERS));
 
@@ -77,10 +81,40 @@ export async function signInWithEmail(email: string, password: string) {
   if (!isFirebaseConfigured) {
     const user = demoUsers().find((u) => u.email === email.toLowerCase());
     if (!user || password !== DEMO_PASSWORD) throw new Error("Correo o contraseña incorrectos.");
+    if (isStaffRole(user.role)) throw new Error(ADMIN_ONLY_PANEL);
     writeStored(DEMO_SESSION_KEY, user.id);
     return;
   }
-  await signInWithEmailAndPassword(getFirebase().auth, email, password);
+  const { auth } = getFirebase();
+  const { user } = await signInWithEmailAndPassword(auth, email, password);
+  if (isStaffRole((await user.getIdTokenResult()).claims.role)) {
+    await firebaseSignOut(auth);
+    throw new Error(ADMIN_ONLY_PANEL);
+  }
+}
+
+/** Solo personal del comercio. Si la cuenta no lo es, la sesión actual no cambia. */
+export async function signInAdmin(email: string, password: string) {
+  if (!isFirebaseConfigured) {
+    const user = demoUsers().find((u) => u.email === email.toLowerCase());
+    if (!user || password !== DEMO_PASSWORD) throw new Error("Correo o contraseña incorrectos.");
+    if (!isActiveStaff(user)) throw new Error(NOT_ADMIN);
+    const others = readStored(DEMO_KEYS.users, NO_USERS).filter((u) => u.id !== user.id);
+    writeStored(DEMO_KEYS.users, [...others, { ...user, lastLoginAt: Date.now() }]);
+    writeStored(DEMO_SESSION_KEY, user.id);
+    return;
+  }
+  const allowed = await withIsolatedSession(async ({ auth, db }) => {
+    const { user } = await signInWithEmailAndPassword(auth, email, password);
+    // El claim lo exigen las reglas; el documento refleja el rol y el estado.
+    if (!isStaffRole((await user.getIdTokenResult()).claims.role)) return false;
+    const profile = (await getDoc(doc(db, "users", user.uid))).data() as UserProfile | undefined;
+    return isActiveStaff(profile ?? null);
+  });
+  if (!allowed) throw new Error(NOT_ADMIN);
+  const { auth, db } = getFirebase();
+  const { user } = await signInWithEmailAndPassword(auth, email, password);
+  await updateDoc(doc(db, "users", user.uid), { lastLoginAt: Date.now() }).catch(console.warn);
 }
 
 export async function register(name: string, email: string, password: string) {

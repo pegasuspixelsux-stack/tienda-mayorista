@@ -6,6 +6,7 @@ import { parseMoney } from "@/lib/csv";
 import { parseCustomer, PAYMENT_TERMS_LABELS } from "@/lib/customer-request";
 import { normalizePhone } from "@/lib/phone";
 import { formatMoney } from "@/lib/pricing";
+import { tierName } from "@/lib/tiers";
 import { PRICE_TIERS, type CustomerType, type UserProfile } from "@/types";
 import { useAdmin } from "./AdminProvider";
 
@@ -25,18 +26,21 @@ export function CustomersView() {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">Clientes</h1>
+        <h1 className="text-2xl font-semibold">Clientes Mayoristas</h1>
         <button type="button" className="btn-primary" onClick={() => setEditing("new")}><PlusIcon size={18} />Nuevo mayorista</button>
       </div>
       <div className="flex flex-wrap gap-2">
         {(["wholesale", "retail"] as const).map((value) => (
           <button key={value} type="button" aria-pressed={role === value} className="chip aria-pressed:bg-ink aria-pressed:text-white" onClick={() => setRole(value)}>
-            {value === "wholesale" ? "Mayoristas" : "Minoristas"}
+            {value === "wholesale" ? "Mayoristas" : "Minoristas por aprobar"}
           </button>
         ))}
         <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Nombre, teléfono o correo" aria-label="Buscar clientes" className="field min-w-0 flex-1" />
       </div>
       <ul className="overflow-hidden rounded-card border border-hairline">
+        {role === "retail" && visible.length > 0 && (
+          <li className="border-b border-hairline bg-surface px-4 py-2 text-xs text-muted">Abre una cuenta y cambia el tipo a Mayorista para aprobarla.</li>
+        )}
         {visible.map((user) => (
           <li key={user.id} className="border-b border-hairline last:border-0">
             <button type="button" className="flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left" onClick={() => setEditing(user)}>
@@ -67,7 +71,8 @@ export function CustomersView() {
 }
 
 function CustomerDialog({ user, onClose }: { user?: UserProfile; onClose: () => void }) {
-  const { saveCustomer } = useAdmin();
+  const { saveCustomer, settings, orders } = useAdmin();
+  const own = user ? orders.filter((o) => o.customerId === user.id && o.status !== "cancelled") : [];
   const dialog = useRef<HTMLDialogElement>(null);
   const [role, setRole] = useState<CustomerType>(user?.role === "retail" ? "retail" : "wholesale");
   const [error, setError] = useState("");
@@ -140,7 +145,7 @@ function CustomerDialog({ user, onClose }: { user?: UserProfile; onClose: () => 
         <div className="grid grid-cols-2 gap-3">
           <label className="block">Nivel de precio
             <select name="priceTier" defaultValue={user?.priceTier ?? 2} className="field mt-1 w-full">
-              {PRICE_TIERS.map((t) => <option key={t} value={t}>Nivel {t}</option>)}
+              {PRICE_TIERS.map((t) => <option key={t} value={t}>{t} · {tierName(settings, t)}</option>)}
             </select>
           </label>
           <label className="block">Estado
@@ -167,6 +172,21 @@ function CustomerDialog({ user, onClose }: { user?: UserProfile; onClose: () => 
         {error && <p role="alert" className="text-danger">{error}</p>}
         <button type="submit" className="btn-primary w-full" disabled={busy}>{busy ? "Guardando…" : "Guardar"}</button>
       </form>
+      {user && (
+        <section aria-label="Historial de pedidos" className="mt-4 border-t border-hairline pt-3 text-sm">
+          <h3 className="font-semibold tabular-nums">
+            {own.length} pedidos · {formatMoney(own.reduce((sum, o) => sum + o.totals.total, 0), settings)} acumulados
+          </h3>
+          <ul className="max-h-40 overflow-y-auto tabular-nums">
+            {own.map((order) => (
+              <li key={order.id} className="flex justify-between gap-2 border-b border-hairline py-1">
+                <span>{order.number} · {new Intl.DateTimeFormat(settings.locale, { dateStyle: "medium" }).format(order.createdAt)}</span>
+                <span>{formatMoney(order.totals.total, settings)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </dialog>
   );
 }

@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { validateEAN13 } from "@/lib/ean13";
 import { lookupProductByEAN13, type LookupCache, type LookupResult } from "@/lib/eanLookup";
 import { adminDb, isAdminConfigured } from "@/lib/firebase-server/admin";
-import { fail, requireAdmin } from "@/lib/firebase-server/require-admin";
+import { fail, requireStaff } from "@/lib/firebase-server/require-admin";
 import type { EanCatalogEntry, Product } from "@/types";
 
 const firestoreCache: LookupCache = {
@@ -37,7 +37,7 @@ export async function GET(request: Request) {
   // En modo demostración (sin Firebase) la consulta es abierta: solo llega a dos dominios fijos.
   const live = isAdminConfigured();
   if (live) {
-    const denied = await requireAdmin(request);
+    const denied = await requireStaff(request, ["admin", "catalog"]);
     if (denied) return denied;
   }
 

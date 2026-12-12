@@ -90,7 +90,15 @@ export function CartDrawer() {
             <CheckIcon size={48} className="mx-auto text-success" />
             <p className="mt-3 text-lg font-semibold tabular-nums">{placed.number} · {money(placed.totals.total)}</p>
             <p className="mt-1 text-sm text-muted">Quedó como pendiente. Puedes seguirlo en tu cuenta.</p>
-            <Link href="/cuenta" className="btn-primary mt-4" onClick={close}>Ver mis pedidos</Link>
+            <div className="mt-4 flex flex-col items-center gap-2">
+              <Link href="/cuenta" className="btn-primary" onClick={close}>Ver mis pedidos</Link>
+              {settings.alertsPhone && (
+                <a className="btn-secondary" target="_blank" rel="noreferrer"
+                  href={`https://wa.me/${settings.alertsPhone.replace(/\D/g, "")}?text=${encodeURIComponent(`Nuevo pedido ${placed.number} por ${money(placed.totals.total)}`)}`}>
+                  Avisar al comercio por WhatsApp
+                </a>
+              )}
+            </div>
           </div>
         ) : cart.length === 0 ? (
           <p className="p-8 text-center text-muted">Tu carrito está vacío.</p>
@@ -162,7 +170,7 @@ export function CartDrawer() {
                 </label>
                 {error && <p role="alert" className="text-sm text-danger">{error}</p>}
                 {isSample && <p className="text-sm text-warning">Catálogo de muestra: aún no se pueden hacer pedidos.</p>}
-                <button type="submit" className="btn-primary w-full" disabled={sending || isSample || quote.issues.length > 0}>
+                <button type="submit" className="btn-primary w-full" disabled={sending || isSample || settings.maintenance || quote.issues.length > 0}>
                   {sending ? "Enviando…" : `Confirmar pedido · ${money(quote.totals.total)}`}
                 </button>
               </form>

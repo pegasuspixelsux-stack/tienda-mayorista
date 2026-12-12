@@ -109,7 +109,7 @@ export function LoginForms() {
       {isDemo && (
         <p className="mt-4 rounded-xl bg-surface p-3 text-xs leading-relaxed text-muted">
           Demostración. Mayorista: teléfono 555 010 0021 (nivel 2) a 555 010 0024 (nivel 5), PIN {DEMO_PIN}.
-          Minorista: cliente-ana@demo.example · Administración: admin@demo.example, contraseña {DEMO_PASSWORD}.
+          Minorista: cliente-ana@demo.example, contraseña {DEMO_PASSWORD}.
         </p>
       )}
     </div>

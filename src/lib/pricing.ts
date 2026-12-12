@@ -160,7 +160,8 @@ export function quoteOrder(input: QuoteInput): Quote {
   const lines: OrderLine[] = [];
   for (const [productId, quantity] of quantities) {
     const product = products.find((p) => p.id === productId);
-    if (!product || !product.active) {
+    const hidden = input.categories.some((c) => c.id === product?.categoryId && !c.active);
+    if (!product || !product.active || hidden) {
       issues.push({ code: "unavailable", productId });
       continue;
     }

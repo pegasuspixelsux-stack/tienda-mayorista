@@ -1,6 +1,7 @@
 "use client";
 
-import { BoxIcon, CategoriesIcon, TagIcon } from "@/components/Icons";
+import { CategoryIcon } from "@/components/CategoryIcon";
+import { CategoriesIcon, TagIcon } from "@/components/Icons";
 import { useStore } from "@/components/store/StoreProvider";
 import { carousel } from "./shared";
 
@@ -10,16 +11,16 @@ export type HomeFilter = string;
 export function CategoryPills({ value, onChange }: { value: HomeFilter; onChange: (next: HomeFilter) => void }) {
   const { categories } = useStore();
   const pills = [
-    { id: "all", name: "Todos", Icon: CategoriesIcon },
-    { id: "offers", name: "Ofertas", Icon: TagIcon },
-    ...categories.filter((c) => c.active).map((c) => ({ id: c.id, name: c.name, Icon: BoxIcon })),
+    { id: "all", name: "Todos", icon: <CategoriesIcon size={18} /> },
+    { id: "offers", name: "Ofertas", icon: <TagIcon size={18} /> },
+    ...categories.filter((c) => c.active).map((c) => ({ id: c.id, name: c.name, icon: <CategoryIcon category={c} /> })),
   ];
   return (
     <div role="group" aria-label="Filtrar por categoría" className={`${carousel} -mx-4 scroll-px-4 gap-2 px-4`}>
-      {pills.map(({ id, name, Icon }) => (
+      {pills.map(({ id, name, icon }) => (
         <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(id)}
           className="chip snap-start gap-1.5 aria-pressed:bg-ink aria-pressed:text-white">
-          <Icon size={18} />
+          {icon}
           {name}
         </button>
       ))}

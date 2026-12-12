@@ -52,6 +52,7 @@ export async function POST(request: Request) {
       const settings = settingsSnap.data() as StoreSettings | undefined;
       if (!user) return fail(403, "Tu cuenta no tiene perfil.");
       if (!settings) return fail(503, "La tienda no está configurada.");
+      if (settings.maintenance) return fail(503, "La tienda está en mantenimiento.");
       if (!settings.paymentMethods[input.paymentMethod]) {
         return fail(409, "Ese método de pago no está disponible.");
       }

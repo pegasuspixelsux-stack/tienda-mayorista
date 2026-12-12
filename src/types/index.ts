@@ -13,8 +13,9 @@ export type EpochMs = number;
 export const PRICE_TIERS = [1, 2, 3, 4, 5] as const;
 export type PriceTier = (typeof PRICE_TIERS)[number];
 
-export type UserRole = "admin" | "retail" | "wholesale";
-export type CustomerType = Exclude<UserRole, "admin">;
+export type StaffRole = "admin" | "picker" | "catalog";
+export type CustomerType = "retail" | "wholesale";
+export type UserRole = StaffRole | CustomerType;
 export type AccountStatus = "active" | "suspended";
 
 export type PaymentMethod = "transfer" | "cash_on_delivery" | "external_gateway";
@@ -49,6 +50,8 @@ export interface UserProfile {
   favoriteProductIds: string[];
   createdAt: EpochMs;
   lastOrderAt?: EpochMs;
+  /** Último acceso al panel (solo personal). */
+  lastLoginAt?: EpochMs;
 }
 
 /**
@@ -73,6 +76,8 @@ export interface Category {
   active: boolean;
   /** Sustituye el porcentaje global solo en los niveles indicados. */
   tierDiscounts?: Partial<TierDiscounts>;
+  imageUrl?: string;
+  icon?: string;
 }
 
 /** products/{id} (lectura pública: no guardar aquí datos sensibles como el costo) */
@@ -100,6 +105,8 @@ export interface Product {
   active: boolean;
   /** Unidades vendidas (la mantiene el backend); ordena los más vendidos. */
   salesCount?: number;
+  /** Visitas a la ficha; la tienda solo puede sumar de uno en uno. */
+  viewsCount?: number;
   createdAt: EpochMs;
   updatedAt: EpochMs;
 }
@@ -214,4 +221,11 @@ export interface StoreSettings {
   paymentMethods: Record<PaymentMethod, boolean>;
   /** Admite {pedido}, {cliente}, {total}, {estado}. */
   whatsappTemplate: string;
+  /** Textos públicos de la página de ayuda. */
+  deliveryHours?: string;
+  purchaseTerms?: string;
+  tierNames?: Partial<Record<PriceTier, string>>;
+  /** WhatsApp al que el cliente puede avisar su pedido. */
+  alertsPhone?: string;
+  maintenance?: boolean;
 }

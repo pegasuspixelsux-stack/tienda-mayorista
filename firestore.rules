@@ -8,9 +8,25 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // El rol admin es un custom claim asignado desde el backend.
+    // El rol es un custom claim asignado desde el backend y debe coincidir con
+    // un perfil activo: así una baja surte efecto sin esperar al token.
+    function hasRole(roles) {
+      return signedIn()
+        && request.auth.token.role in roles
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in roles
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active';
+    }
+
     function isAdmin() {
-      return signedIn() && request.auth.token.role == 'admin';
+      return hasRole(['admin']);
+    }
+
+    function canEditCatalog() {
+      return hasRole(['admin', 'catalog']);
+    }
+
+    function isStaff() {
+      return hasRole(['admin', 'picker', 'catalog']);
     }
 
     function isOwner(uid) {
@@ -45,6 +61,10 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'displayName', 'businessName', 'address', 'favoriteProductIds'
         ])
+      ) || (
+        // El personal registra su propio último acceso.
+        isOwner(uid) && isStaff()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastLoginAt'])
       );
 
       allow delete: if isAdmin();
@@ -57,33 +77,44 @@ service cloud.firestore {
 
     match /categories/{categoryId} {
       allow read: if true;
-      allow write: if isAdmin();
+      // Los descuentos por categoría solo los cambia un administrador.
+      allow create: if isAdmin()
+        || (canEditCatalog() && !('tierDiscounts' in request.resource.data));
+      allow update: if isAdmin() || (
+        canEditCatalog()
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['tierDiscounts'])
+      );
+      allow delete: if canEditCatalog();
     }
 
     // Las consultas de la tienda deben filtrar where('active', '==', true).
     match /products/{productId} {
-      allow read: if resource.data.active == true || isAdmin();
+      allow read: if resource.data.active == true || isStaff();
+      // Visitas: cualquiera puede sumar exactamente una, sin tocar nada más.
+      allow update: if resource.data.active == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewsCount'])
+        && request.resource.data.viewsCount == resource.data.get('viewsCount', 0) + 1;
       // Cada escritura debe reservar su EAN-13 en eanIndex dentro del mismo lote.
-      allow create, update: if isAdmin()
+      allow create, update: if canEditCatalog()
         && request.resource.data.ean13.matches('^[0-9]{13}$')
         && getAfter(/databases/$(database)/documents/eanIndex/$(request.resource.data.ean13))
              .data.productId == productId;
-      allow delete: if isAdmin();
+      allow delete: if canEditCatalog();
     }
 
     // Unicidad de EAN-13: una entrada no puede pasar a otro producto.
     match /eanIndex/{ean13} {
-      allow read, create, delete: if isAdmin();
-      allow update: if isAdmin()
+      allow read, create, delete: if canEditCatalog();
+      allow update: if canEditCatalog()
         && request.resource.data.productId == resource.data.productId;
     }
 
     match /ean_catalog/{ean13} {
-      allow read, write: if isAdmin();
+      allow read, write: if canEditCatalog();
     }
 
     match /counters/{counterId} {
-      allow read, write: if isAdmin();
+      allow read, write: if isAdmin() || (counterId == 'ean13' && canEditCatalog());
     }
 
     match /settings/{docId} {
@@ -92,12 +123,13 @@ service cloud.firestore {
     }
 
     match /productCosts/{productId} {
-      allow read, write: if isAdmin();
+      allow read, write: if canEditCatalog();
     }
 
     // Los pedidos los crea y modifica solo el backend, que recalcula los importes.
     match /orders/{orderId} {
-      allow read: if isAdmin() || (signedIn() && resource.data.customerId == request.auth.uid);
+      allow read: if hasRole(['admin', 'picker'])
+        || (signedIn() && resource.data.customerId == request.auth.uid);
       allow write: if false;
     }
 

@@ -5,14 +5,14 @@
 import { connection } from "next/server";
 import { isAllowedImageUrl, LOOKUP_USER_AGENT } from "@/lib/eanLookup";
 import { isAdminConfigured } from "@/lib/firebase-server/admin";
-import { fail, requireAdmin } from "@/lib/firebase-server/require-admin";
+import { fail, requireStaff } from "@/lib/firebase-server/require-admin";
 
 const MAX_BYTES = 4 * 1024 * 1024;
 
 export async function GET(request: Request) {
   await connection();
   if (isAdminConfigured()) {
-    const denied = await requireAdmin(request);
+    const denied = await requireStaff(request, ["admin", "catalog"]);
     if (denied) return denied;
   }
 

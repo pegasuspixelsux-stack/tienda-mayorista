@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { LogoutIcon } from "@/components/Icons";
+import { homeFor, isStaffRole } from "@/lib/permissions";
 import { formatMoney } from "@/lib/pricing";
 import { ORDER_STATUS_LABELS, type PaymentTerms } from "@/types";
 import { ProductCard } from "./ProductCard";
@@ -49,8 +50,8 @@ export function AccountView() {
             {TERMS[user.paymentTerms]} · Límite {formatMoney(user.creditLimit, settings)}
           </p>
         )}
-        {user.role === "admin" && (
-          <Link href="/admin/pedidos" className="btn-primary mt-3 mr-2">Panel de administración</Link>
+        {isStaffRole(user.role) && (
+          <Link href={homeFor(user.role)} className="btn-primary mt-3 mr-2">Panel de administración</Link>
         )}
         <button type="button" className="btn-secondary mt-3 bg-canvas" onClick={() => void logout()}>
           <LogoutIcon size={18} />
@@ -58,7 +59,7 @@ export function AccountView() {
         </button>
       </section>
 
-      <section>
+      <section id="favoritos" className="scroll-mt-28">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-lg font-semibold">Compra rápida</h2>
           {favorites.length > 0 && (
@@ -74,7 +75,7 @@ export function AccountView() {
         )}
       </section>
 
-      <section>
+      <section id="pedidos" className="scroll-mt-28">
         <h2 className="text-lg font-semibold">Mis pedidos</h2>
         {orders.length === 0 && <p className="mt-2 text-sm text-muted">Aún no tienes pedidos.</p>}
         <ul className="mt-2 space-y-2">

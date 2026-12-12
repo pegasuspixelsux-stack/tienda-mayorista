@@ -1,92 +1,141 @@
 "use client";
 
-/** Acceso solo para admin y navegación: lateral en escritorio, inferior en móvil. */
+/** Navegación del panel: lateral en escritorio, cabecera con menú en móvil. */
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useSyncExternalStore, type ReactNode } from "react";
-import { BoxIcon, ChartIcon, HomeIcon, LogoutIcon, ReceiptIcon, SettingsIcon, UsersIcon } from "@/components/Icons";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
+import {
+  BoxIcon, CategoriesIcon, ChartIcon, CloseIcon, HomeIcon, LayersIcon, LogoutIcon, MenuIcon,
+  ReceiptIcon, SettingsIcon, ShieldIcon, UsersIcon,
+} from "@/components/Icons";
 import { useStore } from "@/components/store/StoreProvider";
+import { canSee, isStaffRole, sectionOf, sectionsFor, STAFF_ROLE_LABELS, type Section } from "@/lib/permissions";
 import { AdminProvider, useAdmin } from "./AdminProvider";
+import { NewOrderAlert } from "./NewOrderAlert";
 
-const MODULES = [
-  { href: "/admin/pedidos", label: "Pedidos", Icon: ReceiptIcon },
-  { href: "/admin/productos", label: "Productos", Icon: BoxIcon },
-  { href: "/admin/usuarios", label: "Clientes", Icon: UsersIcon },
-  { href: "/admin/analitica", label: "Analítica", Icon: ChartIcon },
-  { href: "/admin/configuracion", label: "Ajustes", Icon: SettingsIcon },
-];
-
-const noSubscription = () => () => {};
+const ICONS: Record<Section, typeof BoxIcon> = {
+  orders: ReceiptIcon,
+  products: BoxIcon,
+  categories: CategoriesIcon,
+  customers: UsersIcon,
+  levels: LayersIcon,
+  team: ShieldIcon,
+  insights: ChartIcon,
+  settings: SettingsIcon,
+};
 
 export function AdminShell({ children }: { children: ReactNode }) {
-  const { user, sessionReady, logout, isDemo } = useStore();
-  // Nada del panel se renderiza en el servidor: evita desajustes de hidratación.
-  const mounted = useSyncExternalStore(noSubscription, () => true, () => false);
-
-  if (!mounted || !sessionReady) return <p className="p-10 text-center text-muted">Cargando…</p>;
-  if (user?.role !== "admin" || user.status !== "active") {
-    return (
-      <main className="mx-auto max-w-sm p-10 text-center">
-        <h1 className="text-xl font-semibold">Panel de administración</h1>
-        <p className="mt-1 text-sm text-muted">
-          {user ? "Tu cuenta no tiene permisos." : "Entra con una cuenta de administración."}
-        </p>
-        {isDemo && <p className="mt-1 text-xs text-muted">Demo: admin@demo.example · demo-1234</p>}
-        <div className="mt-4 flex justify-center gap-2">
-          {user ? (
-            <button type="button" className="btn-primary" onClick={() => void logout()}>Cambiar de cuenta</button>
-          ) : (
-            <Link href="/acceso" className="btn-primary">Entrar</Link>
-          )}
-          <Link href="/" className="btn-secondary">Tienda</Link>
-        </div>
-      </main>
-    );
-  }
-
   return (
     <AdminProvider>
-      <div className="flex min-h-dvh flex-col md:flex-row">
-        <Navigation />
-        <main className="min-w-0 flex-1 px-4 pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-8 md:pb-10 print:p-0">
-          {isDemo && (
-            <p className="mb-3 rounded-lg bg-surface px-3 py-1 text-xs text-muted print:hidden">
-              Modo demostración: los cambios solo se guardan en este navegador.
-            </p>
-          )}
-          <Content>{children}</Content>
-        </main>
-      </div>
+      <Frame>{children}</Frame>
     </AdminProvider>
+  );
+}
+
+function Frame({ children }: { children: ReactNode }) {
+  const { isDemo } = useStore();
+  const drawer = useRef<HTMLDialogElement>(null);
+  const path = usePathname();
+  const current = sectionsFor("admin").find((s) => s.id === sectionOf(path));
+  // Next conserva la página oculta: el menú no debe seguir abierto.
+  useLayoutEffect(() => () => drawer.current?.close(), []);
+
+  return (
+    <div className="flex min-h-dvh flex-col md:flex-row">
+      <header className="material sticky top-0 z-20 flex items-center gap-2 border-b border-hairline px-2 pt-[env(safe-area-inset-top)] md:hidden print:hidden">
+        <button type="button" className="btn-icon relative" aria-label="Abrir menú" onClick={() => drawer.current?.showModal()}>
+          <MenuIcon />
+        </button>
+        <p className="min-h-12 flex-1 content-center font-semibold">{current?.label ?? "Administración"}</p>
+        <PendingBadge />
+      </header>
+      <dialog ref={drawer} aria-label="Menú del panel" onClick={(e) => e.target === e.currentTarget && drawer.current?.close()}
+        className="m-0 h-dvh max-h-none w-72 max-w-[85vw] bg-surface p-0 text-ink backdrop:bg-black/30">
+        <div className="flex h-full flex-col p-3">
+          <div className="flex items-center justify-between">
+            <p className="px-3 font-semibold">Administración</p>
+            <button type="button" className="btn-icon" aria-label="Cerrar menú" onClick={() => drawer.current?.close()}><CloseIcon /></button>
+          </div>
+          <Menu onNavigate={() => drawer.current?.close()} />
+        </div>
+      </dialog>
+      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-hairline bg-surface p-3 md:flex print:hidden">
+        <p className="px-3 py-2 font-semibold">Administración</p>
+        <Menu />
+      </aside>
+      <main className="min-w-0 flex-1 px-4 pt-4 pb-10 md:px-8 print:p-0">
+        {isDemo && (
+          <p className="mb-3 rounded-lg bg-surface px-3 py-1 text-xs text-muted print:hidden">
+            Modo demostración: los cambios solo se guardan en este navegador.
+          </p>
+        )}
+        <Content>{children}</Content>
+      </main>
+    </div>
   );
 }
 
 function Content({ children }: { children: ReactNode }) {
   const { loading, failed } = useAdmin();
+  const { user } = useStore();
   if (failed) return <p role="alert" className="text-danger">No se pudieron cargar los datos. Revisa los permisos y recarga.</p>;
   if (loading) return <p className="text-muted">Cargando datos…</p>;
-  return children;
+  return (
+    <>
+      {user?.role !== "catalog" && <NewOrderAlert />}
+      {children}
+    </>
+  );
 }
 
-function Navigation() {
-  const pathname = usePathname();
-  const { logout } = useStore();
+function usePending() {
+  const { orders } = useAdmin();
+  const { user } = useStore();
+  if (!user || !isStaffRole(user.role) || !canSee(user.role, "orders")) return 0;
+  return orders.filter((o) => o.status === "pending").length;
+}
+
+function PendingBadge() {
+  const pending = usePending();
+  if (pending === 0) return null;
+  return (
+    <Link href="/admin" className="mr-2 rounded-full bg-danger px-2 text-xs leading-6 font-semibold text-white tabular-nums">
+      {pending} pendientes
+    </Link>
+  );
+}
+
+function Menu({ onNavigate }: { onNavigate?: () => void }) {
+  const path = usePathname();
+  const { user, logout } = useStore();
+  const pending = usePending();
+  if (!user || !isStaffRole(user.role)) return null;
+  const active = sectionOf(path);
   const item =
-    "flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-muted aria-[current=page]:text-accent md:flex-row md:justify-start md:gap-3 md:rounded-xl md:px-3 md:text-sm md:aria-[current=page]:bg-canvas";
+    "flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted hover:text-ink aria-[current=page]:bg-canvas aria-[current=page]:text-accent aria-[current=page]:shadow-card";
 
   return (
-    <nav aria-label="Administración" className="material fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-hairline pb-[env(safe-area-inset-bottom)] md:sticky md:top-0 md:flex md:h-dvh md:w-56 md:shrink-0 md:flex-col md:gap-1 md:border-t-0 md:border-r md:bg-surface md:p-3 print:hidden">
-      <p className="hidden px-3 py-2 font-semibold md:block">Administración</p>
-      {MODULES.map(({ href, label, Icon }) => (
-        <Link key={href} href={href} aria-current={pathname.startsWith(href) ? "page" : undefined} className={`${item} min-h-14 md:min-h-11`}>
-          <Icon size={22} />
-          {label}
-        </Link>
-      ))}
-      <div className="mt-auto hidden md:block">
-        <Link href="/" className={`${item} min-h-11`}><HomeIcon size={22} />Ver tienda</Link>
-        <button type="button" className={`${item} min-h-11 w-full`} onClick={() => void logout()}><LogoutIcon size={22} />Salir</button>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <nav aria-label="Administración" className="flex-1 space-y-0.5 overflow-y-auto">
+        {sectionsFor(user.role).map(({ id, href, label }) => {
+          const Icon = ICONS[id];
+          return (
+            <Link key={id} href={href} onClick={onNavigate} aria-current={active === id ? "page" : undefined} className={item}>
+              <Icon size={20} />
+              <span className="flex-1">{label}</span>
+              {id === "orders" && pending > 0 && (
+                <span aria-label={`${pending} pendientes`} className="rounded-full bg-danger px-1.5 text-[11px] leading-5 font-semibold text-white tabular-nums">{pending}</span>
+              )}
+            </Link>
+          );
+        })}
+      </nav>
+      <div className="border-t border-hairline pt-2">
+        <p className="truncate px-3 text-sm font-semibold">{user.displayName}</p>
+        <p className="truncate px-3 pb-1 text-xs text-muted">{STAFF_ROLE_LABELS[user.role]}</p>
+        <a href="/" target="_blank" rel="noopener" className={item}><HomeIcon size={20} />Ver Tienda</a>
+        <button type="button" className={`${item} w-full`} onClick={() => void logout()}><LogoutIcon size={20} />Cerrar Sesión Admin</button>
       </div>
-    </nav>
+    </div>
   );
 }

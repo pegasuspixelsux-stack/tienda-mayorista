@@ -37,15 +37,14 @@ Con emuladores (requieren Java):
 
 ## Arquitectura
 
-`✓` = hecho en la Fase 1; el número indica la fase prevista.
+`✓` = implementado.
 
 ```
 src/
   app/
     layout.tsx, globals.css        ✓ fuentes y tokens de diseño
     (store)/                       ✓ portada, categorías, producto, cuenta, acceso
-    admin/                         ✓ pedidos, productos, usuarios
-    admin/analitica, configuracion 4
+    admin/login, admin/(panel)/    ✓ pedidos, productos, clientes, analítica, ajustes
     api/                           ✓ acceso con PIN y creación de pedidos
     api/admin/, api/ean-image/     ✓ administración y fotos externas
   components/
@@ -87,11 +86,22 @@ firestore.rules, *.indexes.json    ✓
 
 ## Pendiente por fase
 
-- **4:** analítica, alertas y pantalla de configuración.
+- **4:** completada (analítica, alertas y ajustes).
 
 ## Panel de administración
 
-`/admin`. Demo: `admin@demo.example` / `demo-1234`. Con Firebase real las
+Secciones: Pedidos (`/admin`), Productos, Categorías, Clientes Mayoristas,
+Niveles de Precios, Usuarios del Tablero, Inteligencia y Configuración. Roles
+internos: administrador (todo), preparador (pedidos y lista de productos) y
+catálogo (productos y categorías). Tras cambiar `firestore.rules` hay que
+desplegarlas: `npx firebase-tools deploy --only firestore:rules,firestore:indexes`.
+
+Entra por `/admin/login` (enlace «Administración» del pie); el acceso de
+clientes rechaza las cuentas de administración. Demo: `admin@demo.example` /
+`demo-1234`. Con Firebase, el primer administrador se crea registrando la
+cuenta en la tienda y ejecutando `npx tsx scripts/set-admin.ts correo`.
+
+Con Firebase real las
 operaciones de pedidos y clientes necesitan las credenciales de servidor y
 `PIN_PEPPER`; las fotos, las claves de ImageKit. Safari no genera WebP: allí se
 sube JPEG.

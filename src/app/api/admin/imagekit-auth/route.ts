@@ -1,11 +1,11 @@
 /** Firma de un solo uso para subir a ImageKit desde el navegador. */
 import { createHmac, randomUUID } from "node:crypto";
 import { connection } from "next/server";
-import { fail, requireAdmin } from "@/lib/firebase-server/require-admin";
+import { fail, requireStaff } from "@/lib/firebase-server/require-admin";
 
 export async function GET(request: Request) {
   await connection();
-  const denied = await requireAdmin(request);
+  const denied = await requireStaff(request, ["admin", "catalog"]);
   if (denied) return denied;
 
   const privateKey = process.env.IMAGEKIT_PRIVATE_KEY;

@@ -3,6 +3,7 @@ import { parseCustomer } from "@/lib/customer-request";
 import { adminAuth, adminDb } from "@/lib/firebase-server/admin";
 import { hashPin } from "@/lib/firebase-server/pin";
 import { fail, requireAdmin } from "@/lib/firebase-server/require-admin";
+import { isStaffRole } from "@/lib/permissions";
 import type { PinCredential, UserProfile } from "@/types";
 
 const AUTH_ERRORS: Record<string, string> = {
@@ -28,7 +29,7 @@ export async function POST(request: Request) {
       ? ((await db.doc(`users/${input.id}`).get()).data() as UserProfile | undefined)
       : undefined;
     if (input.id && !current) return fail(404, "El cliente no existe.");
-    if (current?.role === "admin") return fail(403, "Las cuentas de administración no se editan aquí.");
+    if (isStaffRole(current?.role)) return fail(403, "Las cuentas del panel no se editan aquí.");
 
     const oldPinRef = current?.phone ? db.doc(`pinCredentials/${current.phone}`) : null;
     const oldPin = oldPinRef ? ((await oldPinRef.get()).data() as PinCredential | undefined) : undefined;

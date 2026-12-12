@@ -3,29 +3,38 @@
 /** Datos y acciones del panel: Firestore en vivo o modo demostración. */
 import {
   collection,
+  deleteDoc,
   doc,
+  getDoc,
   limit,
   onSnapshot,
   orderBy,
   query,
   runTransaction,
   setDoc,
+  updateDoc,
   writeBatch,
   type Query,
 } from "firebase/firestore";
 import { createContext, use, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useStore } from "@/components/store/StoreProvider";
+import { seedProducts, seedSettings } from "@/data/catalog";
 import { buildSeedOrders } from "@/data/orders";
+import { planSeed } from "@/lib/seed-inventory";
 import type { CustomerInput } from "@/lib/customer-request";
 import {
   DEMO_KEYS, demoCategories, demoCosts, demoProducts, demoUserList, NO_CATEGORIES, NO_COSTS,
-  NO_ORDERS, NO_PINS, NO_PRODUCTS, NO_STATUS, NO_USERS, withStatus,
+  demoViews, NO_ORDERS, NO_PINS, NO_PRODUCTS, NO_SETTINGS, NO_STATUS, NO_USERS, NO_VIEWS, withStatus,
 } from "@/lib/demo-db";
 import { generateEAN13, INTERNAL_EAN_PREFIX } from "@/lib/ean13";
+import { slugify } from "@/lib/categories";
 import { getFirebase, isFirebaseConfigured } from "@/lib/firebase";
+import { staffChangeError, type StaffInput } from "@/lib/staff";
 import { stockEffect } from "@/lib/orders-admin";
 import { readStored, useStored } from "@/lib/storage";
-import type { Category, Cents, Order, OrderStatus, Product, ProductCost, UserProfile } from "@/types";
+import type {
+  Category, Cents, Order, OrderStatus, Product, ProductCost, StoreSettings, UserProfile, UserRole,
+} from "@/types";
 
 export interface ProductSave {
   product: Omit<Product, "id" | "createdAt" | "updatedAt"> & { id?: string };
@@ -80,11 +89,12 @@ function assertUnique(products: readonly Product[], candidate: ProductSave["prod
   if (sku) throw new Error(`El SKU ya lo usa ${sku.name}.`);
 }
 
-function useCollection<T>(source: () => Query, key: string) {
+/** `enabled` = el rol puede leerla; si no, no se suscribe. */
+function useCollection<T>(source: () => Query, key: string, enabled = true) {
   const [items, setItems] = useState<T[] | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    if (!isFirebaseConfigured) return;
+    if (!isFirebaseConfigured || !enabled) return;
     return onSnapshot(
       source(),
       (snap) => setItems(snap.docs.map((d) => d.data() as T)),
@@ -95,18 +105,20 @@ function useCollection<T>(source: () => Query, key: string) {
     );
     // La consulta es fija por clave.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-  return { items: items ?? [], loading: items === null, failed };
+  }, [key, enabled]);
+  return { items: items ?? [], loading: enabled && items === null, failed };
 }
 
-function useLiveData() {
+function useLiveData(role: UserRole | undefined) {
+  const isAdmin = role === "admin";
   const all = (name: string) => () => collection(getFirebase().db, name);
   const products = useCollection<Product>(all("products"), "products");
-  const costs = useCollection<ProductCost>(all("productCosts"), "productCosts");
-  const users = useCollection<UserProfile>(all("users"), "users");
+  const costs = useCollection<ProductCost>(all("productCosts"), "productCosts", isAdmin || role === "catalog");
+  const users = useCollection<UserProfile>(all("users"), "users", isAdmin);
   const orders = useCollection<Order>(
     () => query(collection(getFirebase().db, "orders"), orderBy("createdAt", "desc"), limit(500)),
     "orders",
+    isAdmin || role === "picker",
   );
   const sources = [products, costs, users, orders];
 
@@ -129,8 +141,12 @@ function useDemoData() {
   const [statuses, setStatuses] = useStored(DEMO_KEYS.orderStatus, NO_STATUS);
   // El panel solo se monta en el navegador: se puede usar la fecha actual.
   const [seed] = useState(() => buildSeedOrders(Date.now()));
+  const [views] = useStored(DEMO_KEYS.views, NO_VIEWS);
 
-  const products = useMemo(() => [...demoProducts(storedProducts)].sort(byName), [storedProducts]);
+  const products = useMemo(
+    () => demoProducts(storedProducts).map((p) => ({ ...p, viewsCount: demoViews(p.id, views) })).sort(byName),
+    [storedProducts, views],
+  );
 
   return {
     loading: false,
@@ -152,13 +168,14 @@ function useDemoData() {
 }
 
 function useAdminValue() {
-  const { realCategories: categories, settings, isDemo } = useStore();
+  const { realCategories: categories, settings, isDemo, user } = useStore();
   const demo = useDemoData();
-  const live = useLiveData();
-  const [addedCategories, setCategories] = useStored(DEMO_KEYS.categories, NO_CATEGORIES);
+  const live = useLiveData(user?.role);
+  const [storedCategories, setCategories] = useStored(DEMO_KEYS.categories, NO_CATEGORIES);
   const data = isDemo ? demo : live;
+  const [, setDemoSettings] = useStored(DEMO_KEYS.settings, NO_SETTINGS);
   const allCategories = isDemo
-    ? demoCategories(addedCategories).sort((a, b) => a.sortOrder - b.sortOrder)
+    ? [...demoCategories(storedCategories)].sort((a, b) => a.sortOrder - b.sortOrder)
     : categories;
 
   async function saveProduct({ product, cost, initialStock }: ProductSave) {
@@ -194,11 +211,12 @@ function useAdminValue() {
       const stock = current && stockUntouched ? current.stock : next.stock;
       if (current && current.ean13 !== next.ean13) tx.delete(doc(db, "eanIndex", current.ean13));
       tx.set(doc(db, "eanIndex", next.ean13), { productId: id });
-      // salesCount lo mantiene el backend: no se pierde al editar.
+      // Los contadores no se editan aquí: se conservan.
       tx.set(ref, {
         ...next,
         stock,
         ...(current?.salesCount !== undefined && { salesCount: current.salesCount }),
+        ...(current?.viewsCount !== undefined && { viewsCount: current.viewsCount }),
       });
       if (cost !== undefined) tx.set(doc(db, "productCosts", id), { productId: id, cost });
     });
@@ -216,6 +234,78 @@ function useAdminValue() {
     batch.delete(doc(db, "productCosts", product.id));
     batch.delete(doc(db, "eanIndex", product.ean13));
     await batch.commit();
+  }
+
+  /** Ajuste rápido desde el listado: no toca el resto del producto. */
+  async function setStock(product: Product, stock: number) {
+    if (!Number.isInteger(stock) || stock < 0) throw new Error("El stock debe ser un entero de 0 o más.");
+    if (isDemo) {
+      demo.setProducts(storedProducts().map((p) => (p.id === product.id ? { ...p, stock, updatedAt: Date.now() } : p)));
+      return;
+    }
+    await updateDoc(doc(getFirebase().db, "products", product.id), { stock, updatedAt: Date.now() });
+  }
+
+  async function deleteCategory(category: Category) {
+    if (data.products.some((p) => p.categoryId === category.id)) {
+      throw new Error("Mueve sus productos a otra categoría antes de eliminarla.");
+    }
+    if (isDemo) setCategories(allCategories.filter((c) => c.id !== category.id));
+    else await deleteDoc(doc(getFirebase().db, "categories", category.id));
+  }
+
+  async function saveStaff(input: StaffInput) {
+    if (!isDemo) {
+      await postJson("/api/admin/staff", "POST", input);
+      return;
+    }
+    const problem = staffChangeError(input, demo.users, user?.id ?? "");
+    if (problem) throw new Error(problem);
+    const current = demo.users.find((u) => u.id === input.id);
+    const profile: UserProfile = {
+      priceTier: 1,
+      paymentTerms: "prepaid",
+      creditLimit: 0,
+      favoriteProductIds: [],
+      createdAt: Date.now(),
+      ...current,
+      id: input.id ?? `demo-${Date.now()}`,
+      displayName: input.displayName,
+      email: input.email,
+      role: input.role,
+      status: input.status,
+    };
+    demo.setUsers([...demo.userChanges.filter((u) => u.id !== profile.id), profile]);
+  }
+
+  async function loadSeedInventory() {
+    const plan = planSeed(allCategories, isDemo ? storedProducts() : data.products);
+    if (isDemo) {
+      await saveCategories(plan.categories);
+      demo.setProducts([...storedProducts(), ...plan.products]);
+      return plan.products.length;
+    }
+    const { db } = getFirebase();
+    const settingsRef = doc(db, "settings", "store");
+    if (!(await getDoc(settingsRef)).exists()) await setDoc(settingsRef, clean(seedSettings));
+    await saveCategories(plan.categories);
+    // Las reglas permiten pocas comprobaciones por lote: de 8 en 8 productos.
+    for (let i = 0; i < plan.products.length; i += 8) {
+      const batch = writeBatch(db);
+      for (const product of plan.products.slice(i, i + 8)) {
+        batch.set(doc(db, "products", product.id), clean(product));
+        batch.set(doc(db, "eanIndex", product.ean13), { productId: product.id });
+        const cost = plan.costs.find((c) => c.productId === product.id);
+        if (cost) batch.set(doc(db, "productCosts", product.id), cost);
+      }
+      await batch.commit();
+    }
+    const counter = doc(db, "counters", "ean13");
+    await runTransaction(db, async (tx) => {
+      const last = ((await tx.get(counter)).data()?.last as number | undefined) ?? 0;
+      tx.set(counter, { last: Math.max(last, lastSequence(seedProducts)) });
+    });
+    return plan.products.length;
   }
 
   /** `taken`: códigos ya asignados en esta sesión y aún no guardados. */
@@ -240,12 +330,7 @@ function useAdminValue() {
   }
 
   async function addCategory(name: string): Promise<Category> {
-    const slug = name
-      .normalize("NFD")
-      .replace(/\p{Diacritic}/gu, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
+    const slug = slugify(name);
     if (!slug) throw new Error("Escribe un nombre de categoría.");
     const existing = allCategories.find((c) => c.slug === slug);
     if (existing) return existing;
@@ -256,8 +341,7 @@ function useAdminValue() {
       sortOrder: Math.max(0, ...allCategories.map((c) => c.sortOrder)) + 1,
       active: true,
     };
-    if (isDemo) setCategories([...addedCategories, category]);
-    else await setDoc(doc(getFirebase().db, "categories", slug), category);
+    await saveCategories([category]);
     return category;
   }
 
@@ -304,6 +388,24 @@ function useAdminValue() {
     if (pin) demo.setPins({ ...demo.pins, [user.id]: pin });
   }
 
+  async function saveSettings(next: StoreSettings) {
+    if (isDemo) setDemoSettings(next);
+    else await setDoc(doc(getFirebase().db, "settings", "store"), clean(next));
+  }
+
+  async function saveCategories(changed: Category[]) {
+    if (changed.length === 0) return;
+    if (isDemo) {
+      const ids = new Set(changed.map((c) => c.id));
+      setCategories([...demoCategories(readStored(DEMO_KEYS.categories, NO_CATEGORIES)).filter((c) => !ids.has(c.id)), ...changed]);
+      return;
+    }
+    const { db } = getFirebase();
+    const batch = writeBatch(db);
+    for (const category of changed) batch.set(doc(db, "categories", category.id), clean(category));
+    await batch.commit();
+  }
+
   return {
     isDemo,
     loading: data.loading,
@@ -320,6 +422,12 @@ function useAdminValue() {
     addCategory,
     setOrderStatus,
     saveCustomer,
+    saveSettings,
+    saveCategories,
+    deleteCategory,
+    setStock,
+    saveStaff,
+    loadSeedInventory,
   };
 }
 

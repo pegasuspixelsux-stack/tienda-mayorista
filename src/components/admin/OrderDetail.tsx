@@ -73,10 +73,13 @@ function Detail({ order, settings, setOrderStatus }: {
 
   return (
     <article className="max-w-3xl space-y-4">
-      <Link href="/admin/pedidos" className="inline-flex min-h-11 items-center gap-1 text-sm text-accent print:hidden">
+      <Link href="/admin" className="inline-flex min-h-11 items-center gap-1 text-sm text-accent print:hidden">
         <ChevronLeftIcon size={16} />Pedidos
       </Link>
       <header>
+        <p className="hidden text-sm print:block">
+          {[settings.businessName, settings.address, settings.phone].filter(Boolean).join(" · ")}
+        </p>
         <h1 className="text-2xl font-semibold tabular-nums">Pedido {order.number}</h1>
         <p className="text-sm">{order.customerName}{order.customerPhone && ` · ${order.customerPhone}`}</p>
         <p className="text-sm text-muted">

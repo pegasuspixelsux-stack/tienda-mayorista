@@ -1,12 +1,12 @@
 /** Cambio de estado de un pedido, devolviendo o descontando stock. */
 import { FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/firebase-server/admin";
-import { fail, requireAdmin } from "@/lib/firebase-server/require-admin";
+import { fail, requireStaff } from "@/lib/firebase-server/require-admin";
 import { ORDER_STATUSES, stockEffect } from "@/lib/orders-admin";
 import type { Order, OrderStatus, Product } from "@/types";
 
 export async function PATCH(request: Request, { params }: RouteContext<"/api/admin/orders/[id]">) {
-  const denied = await requireAdmin(request);
+  const denied = await requireStaff(request, ["admin", "picker"]);
   if (denied) return denied;
 
   const { id } = await params;

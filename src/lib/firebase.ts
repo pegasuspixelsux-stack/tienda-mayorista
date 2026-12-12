@@ -6,8 +6,8 @@
  * antes de llamar a getFirebase().
  */
 
-import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
-import { connectAuthEmulator, getAuth, type Auth } from "firebase/auth";
+import { deleteApp, getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
+import { connectAuthEmulator, getAuth, initializeAuth, inMemoryPersistence, type Auth } from "firebase/auth";
 import { connectFirestoreEmulator, getFirestore, type Firestore } from "firebase/firestore";
 
 // Next.js solo sustituye las variables NEXT_PUBLIC_* si se leen de forma literal.
@@ -36,7 +36,7 @@ export function getFirebase(): FirebaseClient {
     throw new Error("Falta la configuración de Firebase. Copia .env.example a .env.local.");
   }
 
-  const alreadyInitialized = getApps().length > 0;
+  const alreadyInitialized = getApps().some((a) => a.name === "[DEFAULT]");
   const app = alreadyInitialized ? getApp() : initializeApp(config);
   const auth = getAuth(app);
   const db = getFirestore(app);
@@ -49,4 +49,20 @@ export function getFirebase(): FirebaseClient {
 
   client = { app, auth, db };
   return client;
+}
+
+/** Sesión aparte y en memoria: comprueba credenciales sin tocar la actual. */
+export async function withIsolatedSession<T>(run: (client: Omit<FirebaseClient, "app">) => Promise<T>) {
+  const app = initializeApp(config, `check-${Date.now()}`);
+  try {
+    const auth = initializeAuth(app, { persistence: inMemoryPersistence });
+    const db = getFirestore(app);
+    if (process.env.NEXT_PUBLIC_FIREBASE_USE_EMULATORS === "true") {
+      connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
+      connectFirestoreEmulator(db, "127.0.0.1", 8080);
+    }
+    return await run({ auth, db });
+  } finally {
+    await deleteApp(app);
+  }
 }

@@ -7,6 +7,7 @@ import { filterOrders, ORDER_STATUSES, type OrderFilters } from "@/lib/orders-ad
 import { formatMoney } from "@/lib/pricing";
 import { ORDER_STATUS_LABELS, type OrderStatus } from "@/types";
 import { useAdmin } from "./AdminProvider";
+import { SeedInventory } from "./SeedInventory";
 
 export const STATUS_STYLES: Record<OrderStatus, string> = {
   pending: "bg-warning/10 text-warning",
@@ -26,6 +27,7 @@ export function OrdersList() {
   return (
     <div className="space-y-3">
       <h1 className="text-2xl font-semibold">Pedidos</h1>
+      <SeedInventory />
       <div className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
         {(["", ...ORDER_STATUSES] as const).map((status) => (
           <button key={status} type="button" aria-pressed={(filters.status ?? "") === status}
@@ -34,6 +36,8 @@ export function OrdersList() {
           </button>
         ))}
       </div>
+      <input type="search" className="field w-full" aria-label="Buscar pedidos" placeholder="Número de pedido o cliente"
+        value={filters.search ?? ""} onChange={(e) => set({ search: e.target.value })} />
       <div className="flex flex-wrap gap-2">
         <select aria-label="Tipo de cliente" className="field" value={filters.customerType ?? ""}
           onChange={(e) => set({ customerType: e.target.value as OrderFilters["customerType"] })}>

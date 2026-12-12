@@ -15,9 +15,8 @@ import { HeroCarousel } from "./HeroCarousel";
 import { QuickCards } from "./QuickCards";
 import { HomeSkeleton } from "./shared";
 
-export function HomeFront() {
+export function HomeFront({ view }: { view?: string | null }) {
   const { status, products, categories, priceOf } = useStore();
-  const [filter, setFilter] = useState<HomeFilter>("all");
   const [scan, setScan] = useState<ScanState>({ open: false });
   // Next conserva la página al navegar: el aviso y la cámara no deben volver.
   useLayoutEffect(() => () => setScan({ open: false }), []);
@@ -27,8 +26,12 @@ export function HomeFront() {
     return <p role="alert" className="py-10 text-center text-danger">No se pudo cargar el catálogo. Recarga la página.</p>;
   }
 
+  const filter: HomeFilter =
+    view === "ofertas" ? "offers" : categories.some((c) => c.id === view) ? view! : "all";
+
   function choose(next: HomeFilter) {
-    setFilter(next);
+    const query = next === "all" ? "" : `?ver=${next === "offers" ? "ofertas" : next}`;
+    window.history.replaceState(null, "", `/${query}`);
     window.scrollTo({ top: 0 });
   }
   const openScanner = () => setScan({ open: true });

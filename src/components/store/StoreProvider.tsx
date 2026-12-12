@@ -19,7 +19,7 @@ import { buildSeedOrders } from "@/data/orders";
 import { setCartQuantity } from "@/lib/cart";
 import {
   DEMO_KEYS, demoCategories, demoProducts, demoUserList, NO_CATEGORIES, NO_PRODUCTS,
-  NO_STATUS, withStatus,
+  NO_SETTINGS, NO_STATUS, withStatus,
 } from "@/lib/demo-db";
 import { getFirebase, isFirebaseConfigured } from "@/lib/firebase";
 import type { OrderRequest } from "@/lib/order-request";
@@ -111,6 +111,8 @@ function useLiveSession() {
       setUser(null);
       setOrders(NO_ORDERS);
       if (!account) return setReady(true);
+      // Hasta leer el perfil no se sabe quién es.
+      setReady(false);
       stops = [
         onSnapshot(
           doc(db, "users", account.uid),
@@ -152,6 +154,7 @@ function useDemoStore() {
   const [storedProducts, setStoredProducts] = useStored(DEMO_KEYS.products, NO_PRODUCTS);
   const [addedCategories] = useStored(DEMO_KEYS.categories, NO_CATEGORIES);
   const [favorites, setFavorites] = useStored("demo-favorites", NO_FAVORITES);
+  const [storedSettings] = useStored(DEMO_KEYS.settings, NO_SETTINGS);
   const [history, setHistory] = useState<Order[]>(NO_ORDERS);
 
   // El historial depende de la fecha actual: se genera ya en el navegador.
@@ -187,7 +190,7 @@ function useDemoStore() {
       products,
       categories,
       realCategories: categories,
-      settings: seedSettings,
+      settings: storedSettings ?? seedSettings,
       isSample: false,
     },
     addOrder(order: Order) {
@@ -222,7 +225,10 @@ function useStoreValue() {
     realCategories: Category[];
     isSample: boolean;
   } = liveCatalog ?? demo.catalog;
-  const { products, categories, realCategories, settings, status, isSample } = catalog;
+  const { categories, realCategories, settings, status, isSample } = catalog;
+  // Una categoría oculta retira también sus productos de la tienda.
+  const hidden = new Set(categories.filter((c) => !c.active).map((c) => c.id));
+  const products = hidden.size ? catalog.products.filter((p) => !hidden.has(p.categoryId)) : catalog.products;
   const user = isFirebaseConfigured ? session.user : demo.user;
   const tier = effectiveTier(user);
   const quote = quoteOrder({ items: cart, products, categories, settings, customer: user });
@@ -261,6 +267,7 @@ function useStoreValue() {
 
   async function placeOrder(input: CheckoutInput): Promise<Order> {
     if (!user) throw new Error("Inicia sesión para confirmar el pedido.");
+    if (settings.maintenance) throw new Error("La tienda está en mantenimiento.");
 
     if (!isFirebaseConfigured) {
       if (quote.issues.length > 0) throw new Error("Revisa el carrito antes de confirmar.");

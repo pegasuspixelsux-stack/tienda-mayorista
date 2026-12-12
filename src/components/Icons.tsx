@@ -141,3 +141,15 @@ export const SettingsIcon = createIcon(
 export const ScanIcon = createIcon(
   <path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M12 9v6M16 9v6" />,
 );
+
+export const LockIcon = createIcon(
+  <path d="M6 11h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1zM8 11V7a4 4 0 0 1 8 0v4M12 15v2" />,
+);
+
+export const MenuIcon = createIcon(<path d="M4 7h16M4 12h16M4 17h16" />);
+export const LayersIcon = createIcon(<path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5" />);
+export const ShieldIcon = createIcon(<path d="M12 3l8 3v6c0 4.5-3.4 7.8-8 9-4.6-1.2-8-4.5-8-9V6l8-3zM9 12l2 2 4-4" />);
+export const DropIcon = createIcon(<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z" />);
+export const BagIcon = createIcon(<path d="M5 8h14l-1 12H6L5 8zM9 8V6a3 3 0 0 1 6 0v2" />);
+export const SparkIcon = createIcon(<path d="M12 3l2 6 6 2-6 2-2 8-2-8-6-2 6-2 2-6z" />);
+export const LeafIcon = createIcon(<path d="M5 19c0-9 6-14 15-14 0 9-5 15-14 14M5 19c3-5 6-7 10-9" />);
