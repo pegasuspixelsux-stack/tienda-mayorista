@@ -1,0 +1,128 @@
+@import "tailwindcss";
+
+/* Tokens del sistema de diseño (solo tema claro). */
+@theme inline {
+  --font-sans: var(--font-inter), -apple-system, system-ui, sans-serif;
+
+  --color-canvas: #ffffff;
+  --color-surface: #f5f5f7;
+  --color-ink: #1d1d1f;
+  --color-muted: #6e6e73;
+  --color-hairline: rgb(0 0 0 / 0.06);
+  --color-accent: #0066cc;
+  --color-success: #1d7a3a;
+  --color-warning: #9a5b00;
+  --color-danger: #c4302b;
+
+  --radius-card: 1rem;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.06);
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-optical-sizing: auto;
+}
+
+/* Jerarquía: títulos con corte Display y tracking ajustado. */
+h1,
+h2,
+h3 {
+  font-variation-settings: "opsz" 32;
+  letter-spacing: -0.022em;
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-5 text-sm font-semibold text-white disabled:opacity-40;
+  }
+  .btn-secondary {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-surface px-5 text-sm font-semibold text-ink disabled:opacity-40;
+  }
+  .btn-icon {
+    @apply inline-flex size-11 shrink-0 items-center justify-center rounded-full disabled:opacity-30;
+  }
+  /* 16 px evita el zoom automático de iOS al enfocar. */
+  .field {
+    @apply min-h-11 rounded-xl bg-surface px-3 text-base text-ink outline-accent placeholder:text-muted;
+  }
+  .chip {
+    @apply inline-flex min-h-11 shrink-0 items-center rounded-full bg-surface px-4 text-sm font-medium whitespace-nowrap;
+  }
+  .material {
+    background: rgb(255 255 255 / 0.82);
+    backdrop-filter: blur(20px) saturate(180%);
+  }
+}
+
+/* Respuesta inmediata al presionar. */
+button:not(:disabled),
+a.chip,
+a.btn-primary {
+  cursor: pointer;
+  transition: transform 100ms ease-out;
+}
+button:not(:disabled):active,
+a.chip:active,
+a.btn-primary:active {
+  transform: scale(0.96);
+}
+
+/* Hojas y cajón: entran y salen por el mismo camino. */
+dialog.sheet,
+dialog.drawer {
+  opacity: 0;
+  transition:
+    opacity 250ms ease,
+    transform 320ms cubic-bezier(0.32, 0.72, 0, 1),
+    overlay 320ms allow-discrete,
+    display 320ms allow-discrete;
+}
+dialog.sheet {
+  transform: translateY(1.5rem);
+}
+dialog.drawer {
+  transform: translateX(100%);
+}
+dialog.sheet[open],
+dialog.drawer[open] {
+  opacity: 1;
+  transform: none;
+}
+@starting-style {
+  dialog.sheet[open] {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+  dialog.drawer[open] {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+}
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.sheet,
+  dialog.drawer {
+    transform: none !important;
+  }
+  button:active,
+  a:active {
+    transform: none !important;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .material {
+    background: #fff;
+    backdrop-filter: none;
+  }
+}

@@ -39,3 +39,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# plantilla de variables de entorno (sin secretos)
+!.env.example
+
+# credenciales de Firebase
+*serviceAccount*.json
+firebase-debug.log

@@ -1,36 +1,103 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Tienda mayorista
 
-## Getting Started
+Comercio B2B/B2C con 5 niveles de precio. Next.js (App Router), TypeScript,
+Tailwind CSS y Firebase (Firestore y Authentication).
 
-First, run the development server:
+## Comandos
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm run dev        # http://localhost:3000 (funciona sin Firebase, con datos semilla)
+npm test           # motor de precios, PIN y datos semilla
+npm run typecheck
+npm run lint
+npm run build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Modo demostración
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Sin las variables de Firebase la tienda usa los datos semilla y guarda sesión,
+carrito y pedidos solo en el navegador. **No publicar así**: las credenciales demo
+están a la vista.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- Mayorista: teléfono `555 010 0021` (nivel 2) a `555 010 0024` (nivel 5), PIN `1234`
+- Minorista: `cliente-ana@demo.example`, contraseña `demo-1234`
 
-## Learn More
+La cámara solo funciona en `localhost` o con HTTPS.
 
-To learn more about Next.js, take a look at the following resources:
+## Conectar Firebase
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Crea un proyecto y activa Firestore y Authentication (Email/Password y Teléfono).
+2. Copia `.env.example` a `.env.local` y complétalo.
+3. Publica reglas e índices: `firebase deploy --only firestore --project <id>`
+4. Carga el catálogo: `npm run seed -- --project=<id>`
+5. Regístrate y hazte administrador: `npx tsx scripts/set-admin.ts <correo>`
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Con emuladores (requieren Java):
+`firebase emulators:start --project demo-tienda` y ver `scripts/seed.ts`.
 
-## Deploy on Vercel
+## Arquitectura
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+`✓` = hecho en la Fase 1; el número indica la fase prevista.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+src/
+  app/
+    layout.tsx, globals.css        ✓ fuentes y tokens de diseño
+    (store)/                       ✓ inicio, categorías, producto, cuenta, acceso
+    admin/                         3  pedidos, productos, usuarios
+    admin/analitica, configuracion 4
+    api/                           ✓ acceso con PIN y creación de pedidos
+    api/ean-image/                 3  descarga de fotos externas
+  components/
+    Icons.tsx                      ✓
+    BarcodeEAN13.tsx               ✓ SVG y etiqueta imprimible
+    BarcodeScanner.tsx             ✓ cámara con entrada manual de respaldo
+    store/                         ✓ header, buscador, ficha, carrito, tab bar
+    admin/                         3
+  lib/
+    firebase.ts                    ✓ SDK de cliente
+    firebase-server/               ✓ Admin SDK y hash de PIN
+    pricing.ts                     ✓ niveles de precio y cotización
+    search.ts, cart.ts, session.ts ✓ buscador, carrito y acceso
+    ean13.ts                       ✓ validación, generación y codificación
+    eanLookup.ts                   3  Open Food Facts con caché
+    images.ts                      3  compresión a WebP
+    analytics.ts                   4  métricas y alertas
+  types/index.ts                   ✓ modelos y esquema
+  data/                            ✓ datos semilla
+scripts/                           ✓ seed y alta de administrador
+firestore.rules, *.indexes.json    ✓
+```
+
+## Esquema de Firestore
+
+| Colección | Contenido | Quién lee | Quién escribe (navegador) |
+|---|---|---|---|
+| `users/{uid}` | perfil, rol, nivel, crédito | propio, admin | registro propio y datos de contacto; admin |
+| `pinCredentials/{telefono}` | hash del PIN | nadie | nadie |
+| `categories`, `settings` | catálogo y configuración | público | admin |
+| `products` | producto, precios, stock | público si está activo | admin |
+| `productCosts` | costo (margen) | admin | admin |
+| `orders` | pedido con precios congelados | dueño, admin | nadie (solo backend) |
+| `orderCosts` | costo por pedido | admin | nadie (solo backend) |
+| `eanIndex/{ean13}` | producto dueño del código | admin | admin |
+| `ean_catalog/{ean13}` | caché de consultas externas | admin | admin |
+| `counters` | secuencia de códigos internos | admin | admin |
+
+## Pendiente por fase
+
+- **3:** campo EAN-13 y generación en el formulario, columna `ean13` en el CSV,
+  código de barras en el pick-ticket y autocompletado con Open Food Facts:
+  caché (`products` / `ean_catalog`) → Open Food Facts → Open Products Facts,
+  con `User-Agent: PegasusPixelsCatalog/1.0`. Los códigos internos no se consultan.
+  Proxy de imagen limitado a sus dominios y solo para admin, WebP 1:1 e ImageKit.
+
+## Reglas de negocio
+
+- Importes en centavos (enteros).
+- Precio por nivel: ajuste del producto (porcentaje o precio fijo) > categoría > global.
+- El nivel solo aplica a cuentas activas; visitantes y suspendidas pagan Nivel 1.
+- El backend recalcula cada pedido con `quoteOrder`; ignora los importes del cliente.
+- El mínimo de compra aplica a mayoristas, sobre el subtotal ya descontado.
+- El descuento de cada categoría y producto es visible en el navegador, porque los
+  precios se calculan allí.

@@ -9,6 +9,8 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
+    // Skills de agentes, no son código de la app.
+    ".claude/**",
     "out/**",
     "build/**",
     "next-env.d.ts",
