@@ -46,3 +46,7 @@ next-env.d.ts
 # credenciales de Firebase
 *serviceAccount*.json
 firebase-debug.log
+
+# claves de cuenta de servicio de Firebase
+*firebase-adminsdk*.json
+*serviceaccount*.json
