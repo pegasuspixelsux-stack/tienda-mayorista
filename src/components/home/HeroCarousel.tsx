@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
+import { ProductImage } from "@/components/store/ProductImage";
 import { useStore } from "@/components/store/StoreProvider";
 import { carousel } from "./shared";
 
 export function HeroCarousel({ onOffers, onScan }: { onOffers: () => void; onScan: () => void }) {
-  const { user } = useStore();
+  const { user, products } = useStore();
+  const pictured = products.filter((p) => p.imageUrls.length > 0);
   const track = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   const wholesale = user?.role === "wholesale";
@@ -39,11 +41,20 @@ export function HeroCarousel({ onOffers, onScan }: { onOffers: () => void; onSca
     <section aria-label="Promociones" aria-roledescription="carrusel" className="relative">
       <div ref={track} className={`${carousel} snap-mandatory gap-0 rounded-2xl`}
         onScroll={(e) => setIndex(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
-        {slides.map((slide) => (
-          <div key={slide.title} className={`flex aspect-[16/9] w-full shrink-0 snap-start flex-col justify-center px-5 pb-8 md:aspect-auto md:h-[340px] md:px-12 ${slide.tone}`}>
-            <h2 className="text-2xl leading-tight font-semibold md:text-4xl">{slide.title}</h2>
-            <p className="mt-1 max-w-sm text-sm opacity-80 md:text-base">{slide.text}</p>
-            {slide.action}
+        {slides.map((slide, i) => (
+          <div key={slide.title} className={`flex aspect-[16/9] w-full shrink-0 snap-start items-center gap-3 px-5 pb-8 md:aspect-auto md:h-[340px] md:px-12 ${slide.tone}`}>
+            <div className="flex min-w-0 flex-1 flex-col">
+              <h2 className="text-2xl leading-tight font-semibold md:text-4xl">{slide.title}</h2>
+              <p className="mt-1 max-w-sm text-sm opacity-80 md:text-base">{slide.text}</p>
+              {slide.action}
+            </div>
+            {/* Cada diapositiva muestra tres productos distintos del catálogo. */}
+            <div aria-hidden="true" className="flex shrink-0 gap-2 md:gap-4">
+              {pictured.slice(i * 3, i * 3 + 3).map((product, n) => (
+                <ProductImage key={product.id} product={product} size={400}
+                  className={`w-24 shadow-card md:w-44 ${n > 0 ? "hidden sm:flex" : ""} ${n === 2 ? "sm:hidden lg:flex" : ""}`} />
+              ))}
+            </div>
           </div>
         ))}
       </div>

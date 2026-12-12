@@ -40,7 +40,10 @@ export function HomeFront({ view }: { view?: string | null }) {
   const title = filter === "offers" ? "Ofertas" : (categories.find((c) => c.id === filter)?.name ?? "");
 
   return (
-    <div className="space-y-4">
+    <div className="relative isolate space-y-4">
+      {/* Degradado amarillo a todo el ancho; border-image no genera desplazamiento lateral. */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 -top-40 -z-10 !mt-0 h-[660px]"
+        style={{ borderImage: "linear-gradient(to bottom, #ffd93d, rgb(255 217 61 / 0)) fill 0 // 0 100vw" }} />
       <h1 className="sr-only">Inicio</h1>
       <CategoryPills value={filter} onChange={choose} />
 

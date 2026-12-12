@@ -2,6 +2,7 @@
 
 /** Fila 1: marca, buscador con escáner y carrito. Fila 2: estado del cliente. */
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { CartIcon, TruckIcon, UserIcon } from "@/components/Icons";
 import { formatMoney } from "@/lib/pricing";
 import { SearchBox } from "./SearchBox";
@@ -11,9 +12,17 @@ export function Header() {
   const { user, tier, isDemo, isSample, cartCount, setCartOpen, settings } = useStore();
   const initials = settings.businessName.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
   const wholesale = user?.role === "wholesale" && user.status === "active";
+  // Transparente arriba; al desplazarse, cristal para que el contenido no tape el texto.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const update = () => setScrolled(window.scrollY > 4);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
 
   return (
-    <header className="material sticky top-0 z-20 border-b border-hairline pt-[env(safe-area-inset-top)]">
+    <header className={`sticky top-0 z-20 border-b pt-[env(safe-area-inset-top)] ${scrolled ? "material border-hairline" : "border-transparent"}`}>
       <div className="mx-auto max-w-6xl px-3 py-2 md:px-4">
         <div className="flex items-center gap-2">
           <Link href="/" aria-label={`${settings.businessName}: inicio`} className="flex min-h-11 shrink-0 items-center gap-2">
