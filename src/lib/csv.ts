@@ -2,7 +2,17 @@
 
 import { PRICE_TIERS } from "../types";
 import type { Category, Cents, Product, TierOverride } from "../types";
+import { slugify } from "./categories";
 import { validateEAN13 } from "./ean13";
+
+/** Excel suele guardar en Windows-1252: sin esto las tildes llegan rotas. */
+export function decodeCsv(bytes: BufferSource): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
+}
 
 /** Devuelve una fila por registro, con las cabeceras en minúsculas. */
 export function parseCsv(text: string): Record<string, string>[] {
@@ -34,11 +44,12 @@ export function parseCsv(text: string): Record<string, string>[] {
   if (field !== "" || record.length > 0) records.push([...record, field]);
 
   const [keys = [], ...rows] = records;
-  return rows
-    .filter((row) => row.some((value) => value.trim()))
-    .map((row) =>
-      Object.fromEntries(keys.map((key, i) => [key.trim().toLowerCase(), (row[i] ?? "").trim()])),
-    );
+  const all = rows.map((row) =>
+    Object.fromEntries(keys.map((key, i) => [key.trim().toLowerCase(), (row[i] ?? "").trim()])),
+  );
+  // Las líneas vacías intermedias se conservan para numerar bien las filas.
+  while (all.length > 0 && Object.values(all[all.length - 1]).every((v) => !v)) all.pop();
+  return all;
 }
 
 /** "1.234,56" o "$1,234.56" a centavos. null si es inválido o ambiguo. */
@@ -75,6 +86,8 @@ export interface ImportItem {
 export interface ImportPlan {
   items: ImportItem[];
   errors: { line: number; message: string }[];
+  /** Categorías del archivo que aún no existen; solo las usadas por filas válidas. */
+  newCategories: Category[];
 }
 
 const YES = ["1", "si", "sí", "true", "activo"];
@@ -84,12 +97,18 @@ export function planImport(
   rows: Record<string, string>[],
   { products, categories }: { products: readonly Product[]; categories: readonly Category[] },
 ): ImportPlan {
-  const plan: ImportPlan = { items: [], errors: [] };
+  const plan: ImportPlan = { items: [], errors: [], newCategories: [] };
   const bySku = new Map(products.map((p) => [p.sku.toUpperCase(), p]));
+  const byEan = new Map(products.map((p) => [p.ean13, p]));
+  /** EAN → SKU que lo tendrá al terminar. */
   const eanOwner = new Map(products.map((p) => [p.ean13, p.sku.toUpperCase()]));
   const seen = new Set<string>();
+  const matched = new Set<string>();
+  const added = new Map<string, Category>();
+  let lastOrder = Math.max(0, ...categories.map((c) => c.sortOrder));
 
   rows.forEach((row, index) => {
+    if (Object.values(row).every((value) => !value)) return;
     const line = index + 2; // la línea 1 es la cabecera
     const fail = (message: string) => void plan.errors.push({ line, message });
 
@@ -98,9 +117,21 @@ export function planImport(
     if (seen.has(sku)) return fail(`SKU ${sku} repetido en el archivo.`);
     seen.add(sku);
 
-    const current = bySku.get(sku);
+    if (row.ean13 && !validateEAN13(row.ean13)) return fail(`EAN-13 no válido: "${row.ean13}".`);
+    // Se empareja por SKU y, si no existe, por código de barras.
+    const current = bySku.get(sku) ?? (row.ean13 ? byEan.get(row.ean13) : undefined);
+    if (row.ean13) {
+      const owner = eanOwner.get(row.ean13);
+      if (owner && owner !== sku && owner !== current?.sku.toUpperCase()) {
+        return fail(`El EAN-13 ${row.ean13} ya lo usa ${owner}.`);
+      }
+      if (owner && owner !== sku && seen.has(owner)) return fail(`El EAN-13 ${row.ean13} ya lo usa ${owner}.`);
+    }
+    if (current) {
+      if (matched.has(current.id)) return fail(`Otra fila ya actualiza "${current.name}".`);
+    }
     const product: ImportProduct = current
-      ? { ...current }
+      ? { ...current, sku }
       : {
           sku,
           ean13: "",
@@ -121,12 +152,14 @@ export function planImport(
     if (row.marca) product.brand = row.marca;
     if (row.presentacion) product.quantity = row.presentacion;
 
+    let category: Category | undefined;
     if (row.categoria) {
-      const wanted = row.categoria.toLowerCase();
-      const category = categories.find(
-        (c) => c.id === wanted || c.slug === wanted || c.name.toLowerCase() === wanted,
-      );
-      if (!category) return fail(`La categoría "${row.categoria}" no existe.`);
+      const slug = slugify(row.categoria);
+      if (!slug) return fail(`Categoría no válida: "${row.categoria}".`);
+      category =
+        categories.find((c) => c.id === slug || c.slug === slug || slugify(c.name) === slug) ??
+        added.get(slug) ??
+        { id: slug, slug, name: row.categoria, sortOrder: lastOrder + 1, active: true };
       product.categoryId = category.id;
     }
 
@@ -152,18 +185,20 @@ export function planImport(
     for (const tier of PRICE_TIERS) {
       const text = row[`nivel${tier}`];
       if (!text) continue;
-      const percent = Number(text.replace("%", "").replace(",", "."));
-      if (!(percent >= 0 && percent <= 100)) return fail(`nivel${tier} debe estar entre 0 y 100.`);
-      overrides[tier] = { type: "percent", value: percent };
+      // "10%" es un descuento; "85" es el precio final de ese nivel.
+      if (text.endsWith("%")) {
+        const percent = Number(text.slice(0, -1).trim().replace(",", "."));
+        if (!(percent >= 0 && percent <= 100)) return fail(`nivel${tier}: el descuento debe estar entre 0% y 100%.`);
+        overrides[tier] = { type: "percent", value: percent };
+      } else {
+        const price = parseMoney(text);
+        if (price === null) return fail(`nivel${tier}: precio no válido "${text}".`);
+        overrides[tier] = { type: "price", value: price };
+      }
     }
     if (Object.keys(overrides).length > 0) product.tierOverrides = overrides;
 
-    if (row.ean13) {
-      if (!validateEAN13(row.ean13)) return fail(`EAN-13 no válido: "${row.ean13}".`);
-      const owner = eanOwner.get(row.ean13);
-      if (owner && owner !== sku) return fail(`El EAN-13 ${row.ean13} ya lo usa ${owner}.`);
-      product.ean13 = row.ean13;
-    }
+    if (row.ean13) product.ean13 = row.ean13;
 
     if (row.imagen) {
       if (!row.imagen.startsWith("https://")) return fail("imagen debe ser una URL https.");
@@ -181,6 +216,12 @@ export function planImport(
     }
 
     if (product.ean13) eanOwner.set(product.ean13, sku);
+    if (current) matched.add(current.id);
+    if (category && !categories.includes(category) && !added.has(category.id)) {
+      added.set(category.id, category);
+      plan.newCategories.push(category);
+      lastOrder = category.sortOrder;
+    }
     plan.items.push({ line, type: current ? "update" : "create", product, cost });
   });
 

@@ -97,7 +97,7 @@ describe("planImport", () => {
 
   it("crea productos con categoría por nombre, costo y niveles", () => {
     const { items, errors } = plan(
-      "sku,nombre,categoria,precio,costo,nivel3,ean13\nNEW-1,Té,Bebidas,3.50,2,12,4006381333931",
+      "sku,nombre,categoria,precio,costo,nivel3,ean13\nNEW-1,Té,Bebidas,3.50,2,12%,4006381333931",
     );
     expect(errors).toEqual([]);
     expect(items[0]).toMatchObject({
@@ -126,8 +126,9 @@ describe("planImport", () => {
         "n5,x,bebidas,1,1,",
       ].join("\n"),
     );
-    expect(errors.map((e) => e.line)).toEqual([2, 3, 4, 5, 6, 8]);
-    expect(items).toHaveLength(1);
+    expect(errors.map((e) => e.line)).toEqual([2, 4, 5, 8]);
+    // N1 crea su categoría y N4 actualiza por EAN el producto existente.
+    expect(items.map((i) => i.type)).toEqual(["create", "update", "create"]);
   });
 });
 

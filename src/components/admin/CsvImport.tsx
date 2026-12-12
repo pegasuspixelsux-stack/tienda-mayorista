@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ChevronLeftIcon, DownloadIcon } from "@/components/Icons";
-import { parseCsv, planImport, type ImportPlan } from "@/lib/csv";
+import { decodeCsv, parseCsv, planImport, type ImportPlan } from "@/lib/csv";
 import { isInternalEAN13 } from "@/lib/ean13";
 import { useAdmin } from "./AdminProvider";
 import { copyExternalImage, fetchByEan } from "./enrich";
@@ -26,7 +26,7 @@ export function CsvImport() {
     if (!file) return;
     setReport(null);
     setFileError("");
-    const rows = parseCsv(await file.text());
+    const rows = parseCsv(decodeCsv(await file.arrayBuffer()));
     if (rows.length === 0 || !("sku" in rows[0])) {
       setPlan(null);
       return setFileError("El archivo necesita una cabecera con la columna sku y al menos una fila.");
@@ -35,10 +35,20 @@ export function CsvImport() {
   }
 
   async function apply(current: ImportPlan) {
-    const messages: string[] = [];
+    // Las filas rechazadas al revisar siguen visibles en el informe final.
+    const messages = current.errors.map((e) => `Fila ${e.line}: ${e.message}`);
     const saved: Awaited<ReturnType<typeof admin.saveProduct>>[] = [];
     const taken = current.items.map((i) => i.product.ean13).filter(Boolean);
     let done = 0;
+
+    try {
+      await admin.saveCategories(current.newCategories);
+    } catch (error) {
+      setProgress(null);
+      return setReport([
+        `No se importó nada: no se pudieron crear las categorías (${error instanceof Error ? error.message : "error"}).`,
+      ]);
+    }
 
     for (const { line, product, cost } of current.items) {
       setProgress({ label: "Guardando productos", done: done++, total: current.items.length });
@@ -51,10 +61,10 @@ export function CsvImport() {
         const before = admin.products.find((p) => p.id === product.id);
         saved.push(await admin.saveProduct({ product: { ...product, ean13 }, cost, initialStock: before?.stock }));
       } catch (error) {
-        messages.push(`Línea ${line}: ${error instanceof Error ? error.message : "no se guardó"}`);
+        messages.push(`Fila ${line}: ${error instanceof Error ? error.message : "no se guardó"}`);
       }
     }
-    messages.unshift(`${saved.length} de ${current.items.length} productos guardados.`);
+    messages.unshift(`${saved.length} de ${current.items.length + current.errors.length} filas guardadas.`);
 
     if (photos) {
       const missing = saved.filter((p) => p.imageUrls.length === 0 && !isInternalEAN13(p.ean13));
@@ -90,8 +100,9 @@ export function CsvImport() {
       </Link>
       <h1 className="text-2xl font-semibold">Importar CSV</h1>
       <p className="text-sm text-muted">
-        Las filas se emparejan por SKU. Para actualizar precios o stock basta con <code>sku,precio,stock</code>: las columnas vacías no cambian.
-        Un producto nuevo necesita nombre, categoria y precio.
+        Las filas se emparejan por SKU o, si no existe, por EAN-13. Para actualizar precios o stock basta con <code>sku,precio,stock</code>: las columnas vacías no cambian.
+        Un producto nuevo necesita nombre, categoria y precio; las categorías que falten se crean solas.
+        En nivel2 a nivel5, <code>85</code> es el precio final y <code>10%</code> es un descuento.
       </p>
       <a className="btn-secondary" download="plantilla-productos.csv" href={`data:text/csv;charset=utf-8,%EF%BB%BF${encodeURIComponent(TEMPLATE)}`}>
         <DownloadIcon size={18} />Plantilla
@@ -110,9 +121,12 @@ export function CsvImport() {
           <p className="font-semibold tabular-nums">
             {creates} nuevos · {plan.items.length - creates} actualizaciones · {plan.errors.length} errores
           </p>
+          {plan.newCategories.length > 0 && (
+            <p className="mt-1 text-sm">Categorías que se crearán: {plan.newCategories.map((c) => c.name).join(", ")}.</p>
+          )}
           {plan.errors.length > 0 && (
             <ul className="mt-2 max-h-48 overflow-y-auto text-sm text-danger">
-              {plan.errors.map((e) => <li key={e.line}>Línea {e.line}: {e.message}</li>)}
+              {plan.errors.map((e) => <li key={e.line}>Fila {e.line}: {e.message}</li>)}
             </ul>
           )}
           <button type="button" className="btn-primary mt-3" disabled={plan.items.length === 0 || progress !== null} onClick={() => void apply(plan)}>
