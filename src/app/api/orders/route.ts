@@ -2,6 +2,7 @@
  * Creación de pedidos. Recalcula todos los importes con datos de Firestore,
  * descuenta stock y guarda el costo, en una sola transacción.
  */
+import { FieldValue } from "firebase-admin/firestore";
 import { adminAuth, adminDb, isAdminConfigured } from "@/lib/firebase-server/admin";
 import { parseOrderRequest } from "@/lib/order-request";
 import { quoteOrder } from "@/lib/pricing";
@@ -110,6 +111,7 @@ export async function POST(request: Request) {
         const product = products.find((p) => p.id === line.productId)!;
         tx.update(db.doc(`products/${line.productId}`), {
           stock: product.stock - line.quantity,
+          salesCount: FieldValue.increment(line.quantity),
           updatedAt: now,
         });
       }

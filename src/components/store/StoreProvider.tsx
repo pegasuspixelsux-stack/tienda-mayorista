@@ -17,10 +17,15 @@ import { createContext, use, useEffect, useMemo, useState, useSyncExternalStore,
 import { seedCategories, seedProducts, seedSettings } from "@/data/catalog";
 import { buildSeedOrders } from "@/data/orders";
 import { setCartQuantity } from "@/lib/cart";
+import {
+  DEMO_KEYS, demoCategories, demoProducts, demoUserList, NO_CATEGORIES, NO_PRODUCTS,
+  NO_STATUS, withStatus,
+} from "@/lib/demo-db";
 import { getFirebase, isFirebaseConfigured } from "@/lib/firebase";
 import type { OrderRequest } from "@/lib/order-request";
-import { effectiveTier, priceProduct, quoteOrder, type CartItem } from "@/lib/pricing";
-import { DEMO_SESSION_KEY, DEMO_USERS_KEY, demoUsers, signOut } from "@/lib/session";
+import { salesByProduct } from "@/lib/home";
+import { calculateTierPrice, effectiveTier, quoteOrder, type CartItem } from "@/lib/pricing";
+import { DEMO_SESSION_KEY, signOut } from "@/lib/session";
 import { useStored } from "@/lib/storage";
 import type { Category, Order, Product, StoreSettings, UserProfile } from "@/types";
 
@@ -34,6 +39,9 @@ const EMPTY_CART: CartItem[] = [];
 const NO_ORDERS: Order[] = [];
 const NO_USERS: UserProfile[] = [];
 const NO_FAVORITES: Record<string, string[]> = {};
+
+// El historial de demostración no depende de la fecha para contar unidades.
+const SEED_ORDERS = buildSeedOrders(0).orders;
 
 const byName = (a: Product, b: Product) => a.name.localeCompare(b.name, "es");
 
@@ -66,7 +74,7 @@ function useCatalog() {
       ),
       onSnapshot(
         doc(db, "settings", "store"),
-        (snap) => (snap.exists() ? setSettings(snap.data() as StoreSettings) : setFailed(true)),
+        (snap) => setSettings(snap.exists() ? (snap.data() as StoreSettings) : seedSettings),
         onError,
       ),
     ];
@@ -75,11 +83,15 @@ function useCatalog() {
 
   if (!isFirebaseConfigured) return null;
   const ready = products && categories && settings;
+  // Colección vacía: se muestra el catálogo de muestra, sin permitir pedidos.
+  const isSample = Boolean(ready) && products!.length === 0;
   return {
     status: failed ? ("error" as const) : ready ? ("ready" as const) : ("loading" as const),
-    products: products ?? [],
-    categories: categories ?? [],
+    products: isSample ? [...seedProducts].sort(byName) : (products ?? []),
+    categories: isSample ? seedCategories : (categories ?? []),
+    realCategories: categories ?? [],
     settings: settings ?? seedSettings,
+    isSample,
   };
 }
 
@@ -134,8 +146,11 @@ function useLiveSession() {
 /** Sesión, pedidos y stock del modo demostración (solo este navegador). */
 function useDemoStore() {
   const [userId] = useStored<string | null>(DEMO_SESSION_KEY, null);
-  const [registered] = useStored(DEMO_USERS_KEY, NO_USERS);
-  const [placed, setPlaced] = useStored("demo-orders", NO_ORDERS);
+  const [userChanges] = useStored(DEMO_KEYS.users, NO_USERS);
+  const [placed, setPlaced] = useStored(DEMO_KEYS.orders, NO_ORDERS);
+  const [statuses] = useStored(DEMO_KEYS.orderStatus, NO_STATUS);
+  const [storedProducts, setStoredProducts] = useStored(DEMO_KEYS.products, NO_PRODUCTS);
+  const [addedCategories] = useStored(DEMO_KEYS.categories, NO_CATEGORIES);
   const [favorites, setFavorites] = useStored("demo-favorites", NO_FAVORITES);
   const [history, setHistory] = useState<Order[]>(NO_ORDERS);
 
@@ -145,33 +160,46 @@ function useDemoStore() {
     return () => cancelAnimationFrame(frame);
   }, []);
 
-  const account = demoUsers(registered).find((u) => u.id === userId);
+  const account = demoUserList(userChanges).find((u) => u.id === userId);
   const user = account
     ? { ...account, favoriteProductIds: favorites[account.id] ?? account.favoriteProductIds }
     : null;
 
   const products = useMemo(() => {
-    const sold = new Map<string, number>();
-    for (const line of placed.flatMap((o) => o.lines)) {
-      sold.set(line.productId, (sold.get(line.productId) ?? 0) + line.quantity);
-    }
-    return seedProducts
-      .map((p) => ({ ...p, stock: Math.max(0, p.stock - (sold.get(p.id) ?? 0)) }))
+    const sold = salesByProduct(withStatus([...placed, ...SEED_ORDERS], statuses));
+    return demoProducts(storedProducts)
+      .filter((p) => p.active)
+      .map((p) => ({ ...p, salesCount: sold.get(p.id) ?? 0 }))
       .sort(byName);
-  }, [placed]);
+  }, [storedProducts, placed, statuses]);
+  const categories = useMemo(
+    () => demoCategories(addedCategories).sort((a, b) => a.sortOrder - b.sortOrder),
+    [addedCategories],
+  );
 
   return {
     user,
-    orders: [...placed, ...history]
+    orders: withStatus([...placed, ...history], statuses)
       .filter((o) => o.customerId === userId)
       .sort((a, b) => b.createdAt - a.createdAt),
     catalog: {
       status: "ready" as const,
       products,
-      categories: seedCategories,
+      categories,
+      realCategories: categories,
       settings: seedSettings,
+      isSample: false,
     },
-    addOrder: (order: Order) => setPlaced([order, ...placed]),
+    addOrder(order: Order) {
+      setPlaced([order, ...placed]);
+      // El pedido descuenta stock, igual que el backend real.
+      setStoredProducts(
+        demoProducts(storedProducts).map((p) => {
+          const line = order.lines.find((l) => l.productId === p.id);
+          return line ? { ...p, stock: Math.max(0, p.stock - line.quantity) } : p;
+        }),
+      );
+    },
     nextNumber: `D-${placed.length + 1}`,
     setFavorites: (id: string, ids: string[]) => setFavorites({ ...favorites, [id]: ids }),
   };
@@ -189,8 +217,12 @@ function useStoreValue() {
   const [cart, setCart] = useStored("cart", EMPTY_CART);
   const [cartOpen, setCartOpen] = useState(false);
 
-  const catalog: Catalog & { status: "loading" | "ready" | "error" } = liveCatalog ?? demo.catalog;
-  const { products, categories, settings, status } = catalog;
+  const catalog: Catalog & {
+    status: "loading" | "ready" | "error";
+    realCategories: Category[];
+    isSample: boolean;
+  } = liveCatalog ?? demo.catalog;
+  const { products, categories, realCategories, settings, status, isSample } = catalog;
   const user = isFirebaseConfigured ? session.user : demo.user;
   const tier = effectiveTier(user);
   const quote = quoteOrder({ items: cart, products, categories, settings, customer: user });
@@ -238,6 +270,7 @@ function useStoreValue() {
         number: demo.nextNumber,
         customerId: user.id,
         customerName: user.businessName || user.displayName,
+        ...(user.phone && { customerPhone: user.phone }),
         customerType: user.role === "wholesale" ? "wholesale" : "retail",
         priceTier: quote.tier,
         status: "pending",
@@ -271,12 +304,14 @@ function useStoreValue() {
     status,
     products,
     categories,
+    realCategories,
+    isSample,
     settings,
     user,
     sessionReady: isFirebaseConfigured ? session.ready : true,
     orders: isFirebaseConfigured ? session.orders : demo.orders,
     tier,
-    priceOf: (product: Product) => priceProduct(product, tier, { settings, categories }),
+    priceOf: (product: Product) => calculateTierPrice(product, tier, { settings, categories }),
     cart,
     cartCount: cart.reduce((sum, item) => sum + item.quantity, 0),
     quantityOf: (id: string) => cart.find((i) => i.productId === id)?.quantity ?? 0,
@@ -302,7 +337,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
 type Store = ReturnType<typeof useStoreValue>;
 
-const DEMO_SERVER_PRODUCTS = [...seedProducts].sort(byName);
+const SEED_SALES = salesByProduct(SEED_ORDERS);
+const DEMO_SERVER_PRODUCTS = seedProducts
+  .map((p) => ({ ...p, salesCount: SEED_SALES.get(p.id) ?? 0 }))
+  .sort(byName);
 const noSubscription = () => () => {};
 
 /** Lo que el servidor pudo renderizar: sin sesión, carrito ni ventas locales. */
@@ -314,12 +352,14 @@ function serverView(store: Store): Store {
     status: isDemo ? "ready" : "loading",
     products: isDemo ? DEMO_SERVER_PRODUCTS : [],
     categories: context.categories,
+    realCategories: context.categories,
+    isSample: false,
     settings: seedSettings,
     user: null,
     sessionReady: isDemo,
     orders: NO_ORDERS,
     tier: 1,
-    priceOf: (product: Product) => priceProduct(product, 1, context),
+    priceOf: (product: Product) => calculateTierPrice(product, 1, context),
     cart: EMPTY_CART,
     cartCount: 0,
     quantityOf: () => 0,

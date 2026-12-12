@@ -9,10 +9,11 @@ export function searchProducts(
   products: readonly Product[],
   query: string,
   limit = Infinity,
+  { includePaused = false }: { includePaused?: boolean } = {},
 ): Product[] {
   const q = normalize(query.trim());
   if (!q) return [];
-  const active = products.filter((p) => p.active);
+  const active = products.filter((p) => includePaused || p.active);
 
   if (validateEAN13(q)) {
     const exact = active.find((p) => p.ean13 === q);

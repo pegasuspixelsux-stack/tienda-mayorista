@@ -95,6 +95,15 @@ export function priceProduct(
   };
 }
 
+/** Precio de un producto para el nivel de un cliente. Lo usa toda la tienda. */
+export function calculateTierPrice(
+  product: Product,
+  userTier: PriceTier,
+  context: PricingContext,
+): PriceResult {
+  return priceProduct(product, userTier, context);
+}
+
 export function priceAllTiers(product: Product, context: PricingContext): PriceResult[] {
   return PRICE_TIERS.map((tier) => priceProduct(product, tier, context));
 }

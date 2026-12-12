@@ -1,52 +1,59 @@
 "use client";
 
+/** Fila 1: marca, buscador con escáner y carrito. Fila 2: estado del cliente. */
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { CartIcon, ChevronDownIcon, UserIcon } from "@/components/Icons";
+import { CartIcon, TruckIcon, UserIcon } from "@/components/Icons";
+import { formatMoney } from "@/lib/pricing";
 import { SearchBox } from "./SearchBox";
 import { useStore } from "./StoreProvider";
 
 export function Header() {
-  const { categories, user, tier, isDemo, cartCount, setCartOpen, settings } = useStore();
-  const router = useRouter();
+  const { user, tier, isDemo, isSample, cartCount, setCartOpen, settings } = useStore();
+  const initials = settings.businessName.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+  const wholesale = user?.role === "wholesale" && user.status === "active";
 
   return (
     <header className="material sticky top-0 z-20 border-b border-hairline pt-[env(safe-area-inset-top)]">
-      <div className="mx-auto max-w-6xl px-4 py-2">
+      <div className="mx-auto max-w-6xl px-3 py-2 md:px-4">
         <div className="flex items-center gap-2">
-          <Link href="/" className="hidden text-base font-semibold whitespace-nowrap md:block">
-            {settings.businessName}
+          <Link href="/" aria-label={`${settings.businessName}: inicio`} className="flex min-h-11 shrink-0 items-center gap-2">
+            <span aria-hidden className="flex size-9 items-center justify-center rounded-xl bg-ink text-sm font-semibold text-white">{initials}</span>
+            <span className="hidden font-semibold whitespace-nowrap md:block">{settings.businessName}</span>
           </Link>
           <SearchBox />
           <Link href="/cuenta" className="btn-icon max-md:hidden" aria-label="Mi cuenta">
             <UserIcon />
           </Link>
-          <button type="button" className="btn-icon relative max-md:hidden" aria-label={`Carrito, ${cartCount} artículos`} onClick={() => setCartOpen(true)}>
+          <button type="button" className="btn-icon relative" aria-label={`Abrir carrito, ${cartCount} artículos`} onClick={() => setCartOpen(true)}>
             <CartIcon />
             <Badge count={cartCount} />
           </button>
         </div>
-        <div className="mt-1 flex items-center justify-between gap-2 text-xs">
-          <label className="relative inline-flex items-center">
-            <span className="sr-only">Categoría</span>
-            <select value="" onChange={(e) => router.push(e.target.value)} className="min-h-8 appearance-none bg-transparent pr-5 font-medium">
-              <option value="" disabled>Categorías</option>
-              <option value="/">Todo el catálogo</option>
-              {categories.map((c) => (
-                <option key={c.id} value={`/categorias/${c.slug}`}>{c.name}</option>
-              ))}
-            </select>
-            <ChevronDownIcon size={14} className="pointer-events-none absolute right-0" />
-          </label>
-          <Link href={user ? "/cuenta" : "/acceso"} className="flex min-h-8 min-w-0 items-center gap-1 text-muted">
-            <span className="truncate">{user ? (user.businessName ?? user.displayName) : "Precio público · Entrar"}</span>
-            {user && <span className="rounded-md bg-ink px-1.5 py-0.5 font-semibold whitespace-nowrap text-white">Nivel {tier}</span>}
-          </Link>
+        <div className="mt-1 flex items-center justify-between gap-3 text-xs">
+          {wholesale ? (
+            <Link href="/cuenta" className="flex min-h-8 min-w-0 items-center gap-1">
+              <span className="rounded-md bg-success/10 px-1.5 py-1 font-semibold text-success">
+                Nivel Mayorista {tier} activo {tier > 1 ? "(Descuento aplicado)" : "(Precio de lista)"}
+              </span>
+            </Link>
+          ) : (
+            <Link href={user ? "/cuenta" : "/acceso"} className="flex min-h-8 min-w-0 items-center gap-1 font-medium">
+              <span className="truncate">
+                {user?.status === "suspended" ? "Cuenta suspendida · Precios Minorista" : "Precios Minorista · "}
+                {user?.status !== "suspended" && <span className="text-accent">Acceso Mayorista con PIN</span>}
+              </span>
+            </Link>
+          )}
+          <span className="flex shrink-0 items-center gap-1 text-muted tabular-nums">
+            <TruckIcon size={16} />
+            <span className="max-sm:sr-only">Envío</span>
+            {settings.shippingFee > 0 ? formatMoney(settings.shippingFee, settings) : "gratis"}
+          </span>
         </div>
       </div>
-      {isDemo && (
-        <p className="bg-surface px-4 py-1 text-center text-xs text-muted">
-          Modo demostración: los datos solo se guardan en este navegador.
+      {(isDemo || isSample) && (
+        <p className="bg-surface px-4 py-0.5 text-center text-[11px] text-muted">
+          {isDemo ? "Modo demostración: los datos solo se guardan en este navegador." : "Catálogo de muestra: aún no hay productos cargados."}
         </p>
       )}
     </header>

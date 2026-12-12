@@ -98,6 +98,8 @@ export interface Product {
   /** URLs externas (ImageKit.io). La primera es la principal. */
   imageUrls: string[];
   active: boolean;
+  /** Unidades vendidas (la mantiene el backend); ordena los más vendidos. */
+  salesCount?: number;
   createdAt: EpochMs;
   updatedAt: EpochMs;
 }

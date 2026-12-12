@@ -16,21 +16,15 @@ import {
   type User,
 } from "firebase/auth";
 import { doc, getDoc, setDoc } from "firebase/firestore";
-import { seedUsers } from "@/data/catalog";
 import type { UserProfile } from "@/types";
+import { DEMO_KEYS, demoUserList, NO_PINS, NO_USERS } from "./demo-db";
 import { getFirebase, isFirebaseConfigured } from "./firebase";
 import { readStored, writeStored } from "./storage";
 
 export const DEMO_PASSWORD = "demo-1234";
 export const DEMO_PIN = "1234";
 export const DEMO_SESSION_KEY = "demo-session";
-export const DEMO_USERS_KEY = "demo-users";
-const NONE: UserProfile[] = [];
-
-export const demoUsers = (registered: UserProfile[] = readStored(DEMO_USERS_KEY, NONE)) => [
-  ...seedUsers,
-  ...registered,
-];
+const demoUsers = () => demoUserList(readStored(DEMO_KEYS.users, NO_USERS));
 
 function newProfile(id: string, displayName: string, contact: Partial<UserProfile>): UserProfile {
   return {
@@ -63,7 +57,8 @@ async function ensureProfile(user: User, displayName: string) {
 export async function signInWithPin(phone: string, pin: string) {
   if (!isFirebaseConfigured) {
     const user = demoUsers().find((u) => u.phone === phone && u.role === "wholesale");
-    if (!user || pin !== DEMO_PIN) throw new Error("Teléfono o PIN incorrecto.");
+    const expected = user && (readStored(DEMO_KEYS.pins, NO_PINS)[user.id] ?? DEMO_PIN);
+    if (!user || pin !== expected) throw new Error("Teléfono o PIN incorrecto.");
     if (user.status !== "active") throw new Error("La cuenta está suspendida.");
     writeStored(DEMO_SESSION_KEY, user.id);
     return;
@@ -95,7 +90,7 @@ export async function register(name: string, email: string, password: string) {
       throw new Error("Ese correo ya está registrado.");
     }
     const user = newProfile(`demo-${Date.now()}`, name, { email: normalized });
-    writeStored(DEMO_USERS_KEY, [...readStored(DEMO_USERS_KEY, NONE), user]);
+    writeStored(DEMO_KEYS.users, [...readStored(DEMO_KEYS.users, NO_USERS), user]);
     writeStored(DEMO_SESSION_KEY, user.id);
     return;
   }

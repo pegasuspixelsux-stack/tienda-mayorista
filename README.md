@@ -43,25 +43,26 @@ Con emuladores (requieren Java):
 src/
   app/
     layout.tsx, globals.css        ✓ fuentes y tokens de diseño
-    (store)/                       ✓ inicio, categorías, producto, cuenta, acceso
-    admin/                         3  pedidos, productos, usuarios
+    (store)/                       ✓ portada, categorías, producto, cuenta, acceso
+    admin/                         ✓ pedidos, productos, usuarios
     admin/analitica, configuracion 4
     api/                           ✓ acceso con PIN y creación de pedidos
-    api/ean-image/                 3  descarga de fotos externas
+    api/admin/, api/ean-image/     ✓ administración y fotos externas
   components/
     Icons.tsx                      ✓
     BarcodeEAN13.tsx               ✓ SVG y etiqueta imprimible
     BarcodeScanner.tsx             ✓ cámara con entrada manual de respaldo
     store/                         ✓ header, buscador, ficha, carrito, tab bar
-    admin/                         3
+    admin/                         ✓ panel
+    home/                          ✓ módulos de la portada
   lib/
     firebase.ts                    ✓ SDK de cliente
     firebase-server/               ✓ Admin SDK y hash de PIN
     pricing.ts                     ✓ niveles de precio y cotización
     search.ts, cart.ts, session.ts ✓ buscador, carrito y acceso
     ean13.ts                       ✓ validación, generación y codificación
-    eanLookup.ts                   3  Open Food Facts con caché
-    images.ts                      3  compresión a WebP
+    eanLookup.ts                   ✓ Open Food Facts con caché
+    images.ts, csv.ts, home.ts     ✓ fotos 1:1, importador y selecciones de portada
     analytics.ts                   4  métricas y alertas
   types/index.ts                   ✓ modelos y esquema
   data/                            ✓ datos semilla
@@ -86,11 +87,14 @@ firestore.rules, *.indexes.json    ✓
 
 ## Pendiente por fase
 
-- **3:** campo EAN-13 y generación en el formulario, columna `ean13` en el CSV,
-  código de barras en el pick-ticket y autocompletado con Open Food Facts:
-  caché (`products` / `ean_catalog`) → Open Food Facts → Open Products Facts,
-  con `User-Agent: PegasusPixelsCatalog/1.0`. Los códigos internos no se consultan.
-  Proxy de imagen limitado a sus dominios y solo para admin, WebP 1:1 e ImageKit.
+- **4:** analítica, alertas y pantalla de configuración.
+
+## Panel de administración
+
+`/admin`. Demo: `admin@demo.example` / `demo-1234`. Con Firebase real las
+operaciones de pedidos y clientes necesitan las credenciales de servidor y
+`PIN_PEPPER`; las fotos, las claves de ImageKit. Safari no genera WebP: allí se
+sube JPEG.
 
 ## Reglas de negocio
 

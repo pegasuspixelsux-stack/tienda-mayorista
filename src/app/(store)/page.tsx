@@ -1,10 +1,12 @@
 import { Suspense } from "react";
-import { CatalogView, SearchableCatalog } from "@/components/store/CatalogView";
+import { HomeFront } from "@/components/home/HomeFront";
+import { SearchOrHome } from "@/components/home/SearchOrHome";
 
+/** "/" muestra la portada; "/?q=" los resultados de búsqueda. */
 export default function HomePage() {
   return (
-    <Suspense fallback={<CatalogView />}>
-      <SearchableCatalog />
+    <Suspense fallback={<HomeFront />}>
+      <SearchOrHome />
     </Suspense>
   );
 }

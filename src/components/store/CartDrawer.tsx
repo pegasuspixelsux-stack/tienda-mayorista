@@ -19,7 +19,7 @@ const PAYMENT_LABELS: Record<PaymentMethod, string> = {
 const requestId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
 export function CartDrawer() {
-  const { cartOpen, setCartOpen, cart, quote, products, settings, user, setQuantity, placeOrder, status } = useStore();
+  const { cartOpen, setCartOpen, cart, quote, products, settings, user, setQuantity, placeOrder, status, isSample } = useStore();
   const dialog = useRef<HTMLDialogElement>(null);
   const attempt = useRef("");
   const [placed, setPlaced] = useState<Order | null>(null);
@@ -161,7 +161,8 @@ export function CartDrawer() {
                   </select>
                 </label>
                 {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-                <button type="submit" className="btn-primary w-full" disabled={sending || quote.issues.length > 0}>
+                {isSample && <p className="text-sm text-warning">Catálogo de muestra: aún no se pueden hacer pedidos.</p>}
+                <button type="submit" className="btn-primary w-full" disabled={sending || isSample || quote.issues.length > 0}>
                   {sending ? "Enviando…" : `Confirmar pedido · ${money(quote.totals.total)}`}
                 </button>
               </form>

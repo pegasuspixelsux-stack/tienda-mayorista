@@ -49,6 +49,9 @@ export function AccountView() {
             {TERMS[user.paymentTerms]} · Límite {formatMoney(user.creditLimit, settings)}
           </p>
         )}
+        {user.role === "admin" && (
+          <Link href="/admin/pedidos" className="btn-primary mt-3 mr-2">Panel de administración</Link>
+        )}
         <button type="button" className="btn-secondary mt-3 bg-canvas" onClick={() => void logout()}>
           <LogoutIcon size={18} />
           Cerrar sesión
