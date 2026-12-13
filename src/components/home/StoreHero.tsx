@@ -9,7 +9,7 @@ import { StoreMark } from "./StoreMark";
 
 export function StoreHero() {
   const { user, settings, setAccess } = useStore();
-  const secondary = "inline-flex min-h-11 items-center rounded-full px-5 text-sm font-semibold ring-1 ring-white/60 hover:bg-white/10";
+  const secondary = "inline-flex min-h-11 items-center justify-center rounded-full px-3 text-center lg:px-5 text-sm font-semibold ring-1 ring-white/60 hover:bg-white/10";
 
   return (
     <section aria-labelledby="titulo-hero" className="relative overflow-hidden lg:h-[26rem] rounded-3xl bg-[#0a2a66] text-white shadow-card">
@@ -28,8 +28,8 @@ export function StoreHero() {
         <p className="max-w-md text-sm leading-relaxed text-white/85 lg:text-base">
           Compra al detalle como invitado o entra con tu cuenta mayorista y accede a precios por volumen.
         </p>
-        <div className="flex flex-wrap gap-3 self-stretch max-lg:justify-center">
-          <button type="button" className="inline-flex min-h-11 items-center rounded-full bg-white px-5 text-sm font-semibold text-ink active:scale-[0.97]"
+        <div className="grid grid-cols-2 gap-3 self-stretch lg:flex lg:flex-wrap">
+          <button type="button" className="inline-flex min-h-11 items-center justify-center rounded-full bg-white px-3 lg:px-5 text-sm font-semibold text-ink active:scale-[0.97]"
             onClick={(e) => e.currentTarget.closest("section")?.parentElement?.querySelector("[data-grid]")?.scrollIntoView({ behavior: "smooth" })}>
             Ver productos
           </button>
