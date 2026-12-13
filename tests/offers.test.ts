@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { seedCategories, seedProducts, seedSettings, seedUsers } from "../src/data/catalog";
-import { blankOffer, parseOffers, toOfferDraft } from "../src/lib/offers";
+import { blankOffer, offerSlides, parseOffers, toOfferDraft } from "../src/lib/offers";
 import { priceProduct, quoteOrder } from "../src/lib/pricing";
 
 const [product, other] = seedProducts;
@@ -37,5 +37,23 @@ describe("edición de ofertas", () => {
     expect(parseOffers([draft("0")], seedProducts)).toHaveProperty("error");
     expect(parseOffers([draft(""), draft("")], seedProducts)).toHaveProperty("error");
     expect(parseOffers([draft("")], [other])).toHaveProperty("error");
+  });
+});
+
+describe("categoría Ofertas", () => {
+  const category = { ...seedCategories[0], id: "c-of", slug: "ofertas", name: "Ofertas", active: true };
+  const categories = [...seedCategories, category];
+  const inOffers = (ids: string[]) => seedProducts.map((p) => (ids.includes(p.id) ? { ...p, categoryId: "c-of" } : p));
+  const ids = (list: { product: { id: string } }[]) => list.map((s) => s.product.id);
+
+  it("los bloques salen solo de ella, con lo configurado primero", () => {
+    const [a, b, c] = seedProducts.slice(3, 6).map((p) => p.id);
+    const chosen = [{ ...offer(), productId: c }, { ...offer(), productId: product.id }];
+    expect(ids(offerSlides(chosen, inOffers([a, b, c]), categories))).toEqual([c, a, b]);
+    expect(ids(offerSlides([], inOffers([b]), categories))).toEqual([b]);
+  });
+  it("sin productos en ella se usa el resto del catálogo", () => {
+    expect(ids(offerSlides([offer()], seedProducts, categories))).toEqual([product.id]);
+    expect(offerSlides([], seedProducts, seedCategories)).toHaveLength(3);
   });
 });

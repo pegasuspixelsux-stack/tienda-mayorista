@@ -1,5 +1,5 @@
 /** Las tres ofertas de la portada. Se guardan en settings/offers. */
-import type { FrontOffer, OfferCorner, OfferTone, Product } from "../types";
+import type { Category, FrontOffer, OfferCorner, OfferTone, Product } from "../types";
 import { parseMoney } from "./csv";
 
 export const OFFER_SLOTS = 3;
@@ -35,9 +35,39 @@ export const blankOffer = (slot: number): FrontOffer => ({
 /** Sin ofertas configuradas se destacan productos con foto, a su precio normal. */
 export function defaultOffers(products: readonly Product[]): FrontOffer[] {
   const pictured = products.filter((p) => p.imageUrls.length > 0);
-  return (pictured.length >= OFFER_SLOTS ? pictured : products)
+  return [...pictured, ...products.filter((p) => !p.imageUrls.length)]
     .slice(0, OFFER_SLOTS)
     .map((p, slot) => ({ ...blankOffer(slot), productId: p.id }));
+}
+
+/** La categoría con este slug decide qué productos salen en las ofertas. */
+export const OFFERS_SLUG = "ofertas";
+
+/** Productos de la categoría Ofertas; vacío si no existe o no tiene. */
+export function offerCategoryProducts(products: readonly Product[], categories: readonly Category[]): Product[] {
+  const category = categories.find((c) => c.slug === OFFERS_SLUG && c.active);
+  return category ? products.filter((p) => p.categoryId === category.id) : [];
+}
+
+/**
+ * Los tres bloques. Con categoría Ofertas salen solo de ella: primero los
+ * configurados y el resto se completa. Sin ella, los configurados o, si no
+ * hay ninguno, productos del catálogo.
+ */
+export function offerSlides(
+  offers: readonly FrontOffer[],
+  products: readonly Product[],
+  categories: readonly Category[],
+): { offer: FrontOffer; product: Product }[] {
+  const category = offerCategoryProducts(products, categories);
+  const pool = category.length ? category : products;
+  const chosen = offers.filter((o) => pool.some((p) => p.id === o.productId));
+  const fill = category.length || !chosen.length
+    ? defaultOffers(pool.filter((p) => !chosen.some((o) => o.productId === p.id)))
+    : [];
+  return [...chosen, ...fill.map((o, i) => ({ ...blankOffer(chosen.length + i), productId: o.productId }))]
+    .slice(0, OFFER_SLOTS)
+    .map((offer) => ({ offer, product: pool.find((p) => p.id === offer.productId)! }));
 }
 
 /** Precio promocional por producto. */

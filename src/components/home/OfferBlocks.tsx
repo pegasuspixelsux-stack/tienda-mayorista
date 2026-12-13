@@ -2,21 +2,14 @@
 
 /** Portada: en móvil se deslizan; en pantallas anchas, una a todo el ancho y dos en grilla. */
 import { useStore } from "@/components/store/StoreProvider";
-import { defaultOffers } from "@/lib/offers";
-import type { FrontOffer, Product } from "@/types";
+import { offerSlides } from "@/lib/offers";
 import { OfferBlock } from "./OfferBlock";
 import { offerSlide } from "./offerSlide";
 import { carousel } from "./shared";
 
 export function OfferBlocks() {
-  const { products, offers, priceOf, settings, quantityOf, setQuantity } = useStore();
-  const withProduct = (list: FrontOffer[]): { offer: FrontOffer; product: Product }[] =>
-    list.flatMap((offer) => {
-      const product = products.find((p) => p.id === offer.productId);
-      return product ? [{ offer, product }] : [];
-    });
-  const configured = withProduct(offers);
-  const list = configured.length ? configured : withProduct(defaultOffers(products));
+  const { products, categories, offers, priceOf, settings, quantityOf, setQuantity } = useStore();
+  const list = offerSlides(offers, products, categories);
 
   return (
     <section aria-label="Ofertas"

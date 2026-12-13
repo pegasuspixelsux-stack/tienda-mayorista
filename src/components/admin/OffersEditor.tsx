@@ -6,7 +6,7 @@ import { OfferBlock } from "@/components/home/OfferBlock";
 import { offerSlide } from "@/components/home/offerSlide";
 import { parseMoney } from "@/lib/csv";
 import {
-  blankOffer, defaultOffers, OFFER_CORNERS, OFFER_SLOTS, OFFER_TONES, parseOffers, toOfferDraft, type OfferDraft,
+  blankOffer, OFFER_CORNERS, OFFER_SLOTS, OFFER_TONES, offerCategoryProducts, offerSlides, parseOffers, toOfferDraft, type OfferDraft,
 } from "@/lib/offers";
 import { priceProduct } from "@/lib/pricing";
 import type { FrontOffer } from "@/types";
@@ -20,10 +20,13 @@ export function OffersEditor() {
 }
 
 function Editor({ initial }: { initial: FrontOffer[] }) {
-  const { products, settings, saveOffers, saveProduct } = useAdmin();
-  const active = products.filter((p) => p.active);
+  const { products, categories, settings, saveOffers, saveProduct } = useAdmin();
+  const all = products.filter((p) => p.active);
+  // Con categoría Ofertas solo se puede elegir entre sus productos.
+  const fromCategory = offerCategoryProducts(all, categories);
+  const active = fromCategory.length ? fromCategory : all;
   const [drafts, setDrafts] = useState<OfferDraft[]>(() => {
-    const start = initial.length ? initial : defaultOffers(active);
+    const start = offerSlides(initial, all, categories).map((s) => s.offer);
     return Array.from({ length: OFFER_SLOTS }, (_, i) => toOfferDraft(start[i] ?? blankOffer(i)));
   });
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
@@ -53,6 +56,11 @@ function Editor({ initial }: { initial: FrontOffer[] }) {
     <form onSubmit={submit} className="space-y-4 text-sm font-medium">
       <div>
         <h2 className="text-lg font-semibold">Ofertas Front Page</h2>
+        <p className="font-normal text-muted">
+          {fromCategory.length
+            ? `Salen de la categoría «Ofertas» (${fromCategory.length} productos).`
+            : "Crea una categoría «Ofertas» y asígnale productos para que las tarjetas salgan de ella."}
+        </p>
         <p className="font-normal text-muted">
           El precio promocional es el que se cobra. Un mayorista paga el menor entre la oferta y su precio de nivel.
         </p>

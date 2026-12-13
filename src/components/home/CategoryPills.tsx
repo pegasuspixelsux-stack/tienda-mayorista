@@ -13,7 +13,7 @@ export function CategoryPills({ value, onChange }: { value: HomeFilter; onChange
   const pills = [
     { id: "all", name: "Todos", icon: <CategoriesIcon size={18} /> },
     { id: "offers", name: "Ofertas", icon: <TagIcon size={18} /> },
-    ...categories.filter((c) => c.active).map((c) => ({ id: c.id, name: c.name, icon: <CategoryIcon category={c} /> })),
+    ...categories.filter((c) => c.active && c.slug !== "ofertas").map((c) => ({ id: c.id, name: c.name, icon: <CategoryIcon category={c} /> })),
   ];
   return (
     <div role="group" aria-label="Filtrar por categoría" className={`${carousel} -mx-4 scroll-px-4 gap-2 px-4`}>

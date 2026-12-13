@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ProductGrid } from "@/components/store/CatalogView";
 import { useStore } from "@/components/store/StoreProvider";
 import { bestDiscounts } from "@/lib/home";
+import { offerCategoryProducts, OFFERS_SLUG } from "@/lib/offers";
 import { CategoryPills, type HomeFilter } from "./CategoryPills";
 import { DealStrip } from "./DealStrip";
 import { Departments } from "./Departments";
@@ -21,7 +22,8 @@ export function HomeFront({ view }: { view?: string | null }) {
   }
 
   const filter: HomeFilter =
-    view === "ofertas" ? "offers" : categories.some((c) => c.id === view) ? view! : "all";
+    view === OFFERS_SLUG ? "offers" : categories.some((c) => c.id === view) ? view! : "all";
+  const offered = offerCategoryProducts(products, categories);
 
   function choose(next: HomeFilter) {
     const query = next === "all" ? "" : `?ver=${next === "offers" ? "ofertas" : next}`;
@@ -29,7 +31,7 @@ export function HomeFront({ view }: { view?: string | null }) {
     window.scrollTo({ top: 0 });
   }
 
-  const filtered = filter === "offers" ? bestDiscounts(products, priceOf) : products.filter((p) => p.categoryId === filter);
+  const filtered = filter === "offers" ? (offered.length ? offered : bestDiscounts(products, priceOf)) : products.filter((p) => p.categoryId === filter);
   const title = filter === "offers" ? "Ofertas" : (categories.find((c) => c.id === filter)?.name ?? "");
 
   return (
