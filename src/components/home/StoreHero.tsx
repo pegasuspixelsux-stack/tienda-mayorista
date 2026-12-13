@@ -13,9 +13,9 @@ export function StoreHero() {
   return (
     <section aria-labelledby="titulo-hero" className="relative overflow-hidden lg:h-[26rem] rounded-3xl bg-[#0a2a66] text-white shadow-card">
       <Image src="/hero-supermercado.jpg" alt="" fill priority sizes="(min-width: 64rem) 1440px, 100vw" className="object-cover" />
-      {/* Velo azul radial desde la esquina superior izquierda. En móvil el texto
-          ocupa toda la caja, así que no llega a aclararse tanto. */}
-      <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgb(10_42_102/0.97),rgb(10_42_102/0.88)_55%,rgb(10_42_102/0.7))] lg:bg-[radial-gradient(circle_at_top_left,rgb(10_42_102/0.97)_20%,rgb(10_42_102/0.85)_42%,rgb(10_42_102/0.15)_85%)]" />
+      {/* Velo azul radial: en escritorio desde arriba a la izquierda. En móvil el texto
+          está abajo, así que en móvil nace de esa esquina y arriba deja ver la foto. */}
+      <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(circle_at_bottom_left,rgb(10_42_102/0.92),rgb(10_42_102/0.72)_50%,rgb(10_42_102/0.35)_75%,rgb(10_42_102/0.05))] lg:bg-[radial-gradient(circle_at_top_left,rgb(10_42_102/0.97)_20%,rgb(10_42_102/0.85)_42%,rgb(10_42_102/0.15)_85%)]" />
       <div className="relative flex min-h-[26rem] flex-col items-start justify-end gap-3 p-4 lg:h-full lg:min-h-0 lg:w-1/2 lg:justify-center lg:gap-5 lg:p-0 lg:pl-14">
         <StoreMark />
         <p className="text-xs font-semibold tracking-wide text-white/75 uppercase">{settings.businessName}</p>
