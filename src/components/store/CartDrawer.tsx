@@ -144,7 +144,7 @@ export function CartDrawer() {
             <div className="mb-3">
               <p className="mb-1 text-sm font-semibold">{account ? `Comprando como mayorista: ${account.businessName || account.displayName}` : "¿Cómo quieres comprar?"}</p>
               <BuyModeSwitch />
-              {!account && <p className="mt-1 text-xs text-muted">Como Guest compras a precio de lista, sin cuenta.</p>}
+              {!account && <p className="mt-1 text-xs text-muted">Como invitado compras a precio de lista, sin cuenta.</p>}
             </div>
 
             <form key={account?.id ?? "guest"} onSubmit={submit} className="space-y-3">

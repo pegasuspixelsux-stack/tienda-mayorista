@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { AddButton } from "@/components/home/shared";
 import { HeartIcon } from "@/components/Icons";
 import type { Product } from "@/types";
 import { Price } from "./Price";
 import { ProductImage } from "./ProductImage";
-import { QuantityControl } from "./QuantityControl";
 import { useStore } from "./StoreProvider";
 
 export function FavoriteButton({ product }: { product: Product }) {
@@ -21,26 +21,26 @@ export function FavoriteButton({ product }: { product: Product }) {
   );
 }
 
-/** "list": foto lateral en móvil (1 columna). "grid": foto arriba. */
-export function ProductCard({ product, layout }: { product: Product; layout: "list" | "grid" }) {
-  const list = layout === "list";
+/** Foto arriba; abajo, datos a la izquierda y "+" a la derecha. Toda la tarjeta abre la ficha. */
+export function ProductCard({ product }: { product: Product }) {
   return (
-    <li className={`relative flex rounded-card border border-hairline bg-canvas p-2.5 ${list ? "gap-3 md:flex-col md:gap-2" : "flex-col gap-2"}`}>
-      <Link href={`/producto/${product.id}`} className={list ? "w-[38%] shrink-0 self-start md:w-full" : ""}>
-        <ProductImage product={product} />
-      </Link>
-      <div className="absolute top-3 left-3">
+    <li className="relative flex flex-col gap-2 rounded-card border border-hairline bg-canvas p-2.5">
+      <ProductImage product={product} />
+      <div className="absolute top-3 left-3 z-10">
         <FavoriteButton product={product} />
       </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <Link href={`/producto/${product.id}`}>
-          <h3 className={`line-clamp-2 font-medium leading-snug ${list ? "text-base" : "text-sm"}`}>{product.name}</h3>
+      <div className="flex flex-1 items-end justify-between gap-2">
+        <div className="min-w-0 self-start">
+          {/* El enlace se estira sobre toda la tarjeta; los botones quedan por encima. */}
+          <Link href={`/producto/${product.id}`} className="after:absolute after:inset-0 after:rounded-card">
+            <h3 className="line-clamp-2 text-sm font-medium leading-snug">{product.name}</h3>
+          </Link>
           <p className="text-xs text-muted">{product.unit}</p>
-        </Link>
-        <Price product={product} />
-        <div className="mt-auto">
-          <QuantityControl product={product} />
+          <div className="mt-1">
+            <Price product={product} />
+          </div>
         </div>
+        <AddButton product={product} className="relative z-10 shrink-0 rounded-full" />
       </div>
     </li>
   );

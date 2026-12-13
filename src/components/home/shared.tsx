@@ -25,36 +25,20 @@ export function AddButton({ product, className = "" }: { product: Product; class
   );
 }
 
-/** Miniaturas 2x2 con precio según el nivel. `quickAdd` agrega al tocar la foto. */
-export function Thumbs({ products, quickAdd = false }: { products: Product[]; quickAdd?: boolean }) {
-  const { priceOf, settings, quantityOf, setQuantity } = useStore();
+/** Miniaturas 2x2 con precio según el nivel. */
+export function Thumbs({ products }: { products: Product[] }) {
+  const { priceOf, settings } = useStore();
   return (
     <ul className="grid grid-cols-2 gap-2">
-      {products.slice(0, 4).map((product) => {
-        const content = (
-          <>
+      {products.slice(0, 4).map((product) => (
+        <li key={product.id} className="min-w-0">
+          <Link href={`/producto/${product.id}`} className="block">
             <ProductImage product={product} size={200} />
             <span className="mt-0.5 block truncate text-[11px] text-muted">{product.name}</span>
             <span className="block text-xs font-semibold tabular-nums">{formatMoney(priceOf(product).unitPrice, settings)}</span>
-          </>
-        );
-        const quantity = quantityOf(product.id);
-        return (
-          <li key={product.id} className="relative min-w-0">
-            {quickAdd ? (
-              <button type="button" className="block w-full text-left" aria-label={`Agregar ${product.name}`}
-                onClick={() => setQuantity(product.id, quantity + 1)}>
-                {content}
-                {quantity > 0 && (
-                  <span className="absolute top-1 right-1 min-w-5 rounded-full bg-accent px-1 text-center text-[11px] leading-5 font-semibold text-white">{quantity}</span>
-                )}
-              </button>
-            ) : (
-              <Link href={`/producto/${product.id}`} className="block">{content}</Link>
-            )}
-          </li>
-        );
-      })}
+          </Link>
+        </li>
+      ))}
     </ul>
   );
 }
@@ -67,7 +51,7 @@ export function HomeSkeleton() {
   return (
     <div role="status" aria-label="Cargando portada" className="space-y-4">
       <div className="flex gap-2">{[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-11 w-24 rounded-full" />)}</div>
-      <Skeleton className="aspect-[16/9] w-full md:aspect-auto md:h-[340px]" />
+      <Skeleton className="h-64 w-full md:h-90" />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-56" />)}</div>
     </div>
   );

@@ -14,14 +14,14 @@ export function BuyModeSwitch({ className = "" }: { className?: string }) {
     <div role="group" aria-label="Modo de compra" className={`flex rounded-full bg-black/5 p-0.5 ${className}`}>
       {wholesale ? (
         <>
-          <span className={`${option} text-muted`}>Guest (Retail)</span>
+          <span className={`${option} text-muted`}>Invitado (Minorista)</span>
           <Link href="/cuenta" aria-current="true" className={`${option} ${selected} text-success`}>
             Mayorista · Nivel {tier}
           </Link>
         </>
       ) : (
         <>
-          <span aria-current="true" className={`${option} ${selected}`}>Guest (Retail)</span>
+          <span aria-current="true" className={`${option} ${selected}`}>Invitado (Minorista)</span>
           <button type="button" className={`${option} text-accent`} onClick={() => setAccess("pin")}>
             Mayorista
           </button>

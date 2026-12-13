@@ -1,7 +1,7 @@
 "use client";
 
 import { CategoryIcon } from "@/components/CategoryIcon";
-import { CategoriesIcon, TagIcon } from "@/components/Icons";
+import { CategoriesIcon } from "@/components/Icons";
 import { useStore } from "@/components/store/StoreProvider";
 import { carousel } from "./shared";
 
@@ -12,7 +12,6 @@ export function CategoryPills({ value, onChange }: { value: HomeFilter; onChange
   const { categories } = useStore();
   const pills = [
     { id: "all", name: "Todos", icon: <CategoriesIcon size={18} /> },
-    { id: "offers", name: "Ofertas", icon: <TagIcon size={18} /> },
     ...categories.filter((c) => c.active && c.slug !== "ofertas").map((c) => ({ id: c.id, name: c.name, icon: <CategoryIcon category={c} /> })),
   ];
   return (

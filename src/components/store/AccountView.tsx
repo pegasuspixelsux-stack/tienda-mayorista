@@ -61,7 +61,7 @@ export function AccountView() {
           <p className="mt-2 text-sm text-muted">Marca productos con el corazón para pedirlos desde aquí.</p>
         ) : (
           <ul className="mt-2 grid gap-2.5 md:grid-cols-3">
-            {favorites.map((p) => <ProductCard key={p.id} product={p} layout="list" />)}
+            {favorites.map((p) => <ProductCard key={p.id} product={p} />)}
           </ul>
         )}
       </section>

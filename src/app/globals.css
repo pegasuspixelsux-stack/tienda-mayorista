@@ -126,3 +126,8 @@ dialog::backdrop {
     backdrop-filter: none;
   }
 }
+
+/* Portada: el color de arriba también detrás del rebote y de la barra de estado. */
+html:has([data-top-gradient]) {
+  background-color: #b8deff;
+}

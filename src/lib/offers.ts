@@ -1,8 +1,8 @@
-/** Las cuatro ofertas de la portada. Se guardan en settings/offers. */
+/** Las cinco ofertas de la portada. Se guardan en settings/offers. */
 import type { Category, FrontOffer, OfferCorner, OfferTone, Product } from "../types";
 import { parseMoney } from "./csv";
 
-export const OFFER_SLOTS = 4;
+export const OFFER_SLOTS = 5;
 
 export const OFFER_CORNERS: Record<OfferCorner, { label: string; css: string }> = {
   "top-right": { label: "Arriba a la derecha", css: "top right" },
@@ -17,6 +17,7 @@ export const OFFER_TONES: Record<OfferTone, { label: string; from: string; to: s
   green: { label: "Verde fresco", from: "#157f3b", to: "#06361a", ink: "#ffffff" },
   cobalt: { label: "Azul cobalto", from: "#1e5fd1", to: "#0a2a66", ink: "#ffffff" },
   red: { label: "Rojo intenso", from: "#c4202b", to: "#5f0a13", ink: "#ffffff" },
+  violet: { label: "Violeta", from: "#6d28d9", to: "#2e1065", ink: "#ffffff" },
 };
 
 export const gradientCss = (corner: OfferCorner, tone: OfferTone) =>
@@ -27,6 +28,7 @@ const LOOKS: Pick<FrontOffer, "badge" | "corner" | "tone">[] = [
   { badge: "PACK AHORRO", corner: "bottom-left", tone: "green" },
   { badge: "DESTACADO", corner: "top-left", tone: "cobalt" },
   { badge: "IMPERDIBLE", corner: "bottom-right", tone: "red" },
+  { badge: "RECOMENDADO", corner: "top-right", tone: "violet" },
 ];
 
 export const blankOffer = (slot: number): FrontOffer => ({
@@ -51,7 +53,7 @@ export function offerCategoryProducts(products: readonly Product[], categories: 
 }
 
 /**
- * Los cuatro bloques. Con categoría Ofertas salen solo de ella: primero los
+ * Los cinco slides. Con categoría Ofertas salen solo de ella: primero los
  * configurados y el resto se completa. Sin ella, los configurados o, si no
  * hay ninguno, productos del catálogo.
  */

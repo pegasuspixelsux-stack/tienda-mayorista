@@ -35,7 +35,7 @@ confirmado el pago.
 
 ## Ofertas de la portada
 
-Cuatro cajas de oferta en fila, animadas con Remotion (`src/remotion/`). Se eligen en
+Un slide a todo el ancho que rota entre cinco ofertas animadas con Remotion (`src/remotion/`). Se eligen en
 Configuración → Ofertas Front Page y se guardan en `settings/offers`. El precio
 promocional es el que se cobra; un mayorista paga el menor entre la oferta y su
 precio de nivel. Si existe la categoría «Ofertas», los productos salen de ella; si no, y no hay

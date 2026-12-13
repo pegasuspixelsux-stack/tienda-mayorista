@@ -91,7 +91,7 @@ export interface Product {
 }
 
 export type OfferCorner = "top-right" | "bottom-left" | "top-left" | "bottom-right";
-export type OfferTone = "amber" | "green" | "cobalt" | "red";
+export type OfferTone = "amber" | "green" | "cobalt" | "red" | "violet";
 
 export interface FrontOffer {
   productId: string;

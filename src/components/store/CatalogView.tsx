@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Fragment, useRef, useState, type ReactNode } from "react";
 import { GridViewIcon, ListViewIcon } from "@/components/Icons";
 import { searchProducts } from "@/lib/search";
 import { useStored } from "@/lib/storage";
@@ -27,10 +28,30 @@ function CategoryChips({ active }: { active?: string }) {
 }
 
 /** Cuadrícula de productos con selector de 1 o 2 columnas en móvil. */
-export function ProductGrid({ title, products }: { title: string; products: Product[] }) {
+export function ProductGrid({
+  title, products, pageSize, insert,
+}: {
+  title: string;
+  products: Product[];
+  pageSize?: number;
+  /** Bloque a todo el ancho después del sexto producto. */
+  insert?: ReactNode;
+}) {
   const [columns, setColumns] = useStored<1 | 2>("catalog-columns", 2);
+  const [chosen, setChosen] = useState(1);
+  const top = useRef<HTMLElement>(null);
+  const pages = pageSize ? Math.max(1, Math.ceil(products.length / pageSize)) : 1;
+  // El catálogo cambia en vivo: la página elegida puede dejar de existir.
+  const page = Math.min(chosen, pages);
+  const shown = pageSize ? products.slice((page - 1) * pageSize, page * pageSize) : products;
+
+  function go(next: number) {
+    setChosen(next);
+    top.current?.scrollIntoView({ block: "start" });
+  }
+
   return (
-    <section className="space-y-3">
+    <section ref={top} className="scroll-mt-32 space-y-3">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-xl font-semibold">
           {title} <span className="text-sm font-normal text-muted tabular-nums">({products.length})</span>
@@ -46,11 +67,21 @@ export function ProductGrid({ title, products }: { title: string; products: Prod
           ))}
         </div>
       </div>
-      <ul className={`grid gap-2.5 md:grid-cols-3 lg:grid-cols-4 ${columns === 1 ? "grid-cols-1" : "grid-cols-2"}`}>
-        {products.map((product) => (
-          <ProductCard key={product.id} product={product} layout={columns === 1 ? "list" : "grid"} />
+      <ul className={`grid grid-flow-row-dense gap-2.5 md:grid-cols-3 lg:grid-cols-4 ${columns === 1 ? "grid-cols-1" : "grid-cols-2"}`}>
+        {shown.map((product, index) => (
+          <Fragment key={product.id}>
+            <ProductCard product={product} />
+            {insert && index === Math.min(6, shown.length) - 1 && <li className="col-span-full">{insert}</li>}
+          </Fragment>
         ))}
       </ul>
+      {pages > 1 && (
+        <nav aria-label="Páginas de productos" className="flex items-center justify-center gap-3">
+          <button type="button" className="btn-secondary" disabled={page === 1} onClick={() => go(page - 1)}>Anterior</button>
+          <span aria-live="polite" className="text-sm text-muted tabular-nums">Página {page} de {pages}</span>
+          <button type="button" className="btn-secondary" disabled={page === pages} onClick={() => go(page + 1)}>Siguiente</button>
+        </nav>
+      )}
     </section>
   );
 }

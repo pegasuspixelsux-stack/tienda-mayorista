@@ -8,7 +8,6 @@ import { bestDiscounts } from "@/lib/home";
 import { offerCategoryProducts, OFFERS_SLUG } from "@/lib/offers";
 import { CategoryPills, type HomeFilter } from "./CategoryPills";
 import { Departments } from "./Departments";
-import { QuickCards } from "./QuickCards";
 import { OfferBlocks } from "./OfferBlocks";
 import { HomeSkeleton } from "./shared";
 
@@ -35,18 +34,17 @@ export function HomeFront({ view }: { view?: string | null }) {
 
   return (
     <div className="relative isolate space-y-4">
-      {/* Degradado amarillo a todo el ancho; border-image no genera desplazamiento lateral. */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 -top-40 -z-10 !mt-0 h-[660px]"
-        style={{ borderImage: "linear-gradient(to bottom, #ffd93d, rgb(255 217 61 / 0)) fill 0 // 0 100vw" }} />
+      {/* Degradado celeste a todo el ancho; border-image no genera desplazamiento lateral. */}
+      <div aria-hidden="true" data-top-gradient className="pointer-events-none absolute inset-x-0 -top-40 -z-10 !mt-0 h-[660px]"
+        style={{ borderImage: "linear-gradient(to bottom, #b3dcff, rgb(179 220 255 / 0)) fill 0 // 0 100vw" }} />
       <h1 className="sr-only">Inicio</h1>
       <CategoryPills value={filter} onChange={choose} />
 
       {filter === "all" ? (
         <>
           <OfferBlocks />
-          <QuickCards onFilter={choose} />
+          <ProductGrid title="Todos" products={products} pageSize={12} insert={<OfferBlocks compact />} />
           <Departments />
-          <ProductGrid title="Descubre más productos" products={products} />
         </>
       ) : (
         <>

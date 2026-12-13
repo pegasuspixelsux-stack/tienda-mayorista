@@ -1,11 +1,10 @@
 "use client";
 
-/** Fila 1: marca, buscador y carrito. Fila 2: modo de compra y envío. */
+/** Fila 1: marca, modo de compra y carrito. Fila 2: buscador. */
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { CartIcon, TruckIcon, UserIcon } from "@/components/Icons";
-import { formatMoney } from "@/lib/pricing";
+import { CartIcon, UserIcon } from "@/components/Icons";
 import { BuyModeSwitch } from "./BuyModeSwitch";
 import { SearchBox } from "./SearchBox";
 import { useStore } from "./StoreProvider";
@@ -26,9 +25,9 @@ export function Header() {
     <header className={`sticky top-0 z-20 border-b pt-[env(safe-area-inset-top)] ${scrolled ? "material border-hairline" : "border-transparent"}`}>
       <div className="mx-auto max-w-6xl px-3 py-2 md:px-4">
         <div className="flex items-center gap-2">
-          <Link href="/" aria-label={`${settings.businessName}: inicio`} className="flex min-h-11 shrink-0 items-center gap-2">
+          <Link href="/" aria-label={`${settings.businessName}: inicio`} className="flex min-h-11 min-w-0 items-center gap-2">
             {settings.headerStyle === "logo" && settings.logoUrl ? (
-              <Image src={settings.logoUrl} alt="" width={144} height={36} unoptimized className="h-9 w-auto max-w-28 object-contain md:max-w-44" />
+              <Image src={settings.logoUrl} alt="" width={144} height={36} unoptimized className="h-9 w-auto max-w-full min-w-0 object-contain object-left md:max-w-44" />
             ) : (
               <>
             {settings.iconUrl ? (
@@ -40,22 +39,17 @@ export function Header() {
               </>
             )}
           </Link>
-          <SearchBox />
+          <BuyModeSwitch className="ml-auto shrink-0" />
           <Link href={user ? "/cuenta" : "/acceso"} className="btn-icon max-md:hidden" aria-label={user ? "Mi cuenta" : "Acceso mayorista"}>
             <UserIcon />
           </Link>
-          <button type="button" className="btn-icon relative" aria-label={`Abrir carrito, ${cartCount} artículos`} onClick={() => setCartOpen(true)}>
+          <button type="button" className="btn-icon relative shrink-0" aria-label={`Abrir carrito, ${cartCount} artículos`} onClick={() => setCartOpen(true)}>
             <CartIcon />
             <Badge count={cartCount} />
           </button>
         </div>
-        <div className="mt-1 flex items-center justify-between gap-3 text-xs">
-          <BuyModeSwitch />
-          <span className="flex shrink-0 items-center gap-1 text-muted tabular-nums">
-            <TruckIcon size={16} />
-            <span className="max-sm:sr-only">Envío</span>
-            {settings.shippingFee > 0 ? formatMoney(settings.shippingFee, settings) : "gratis"}
-          </span>
+        <div className="mt-1 flex">
+          <SearchBox />
         </div>
       </div>
       {(isDemo || isSample) && (
