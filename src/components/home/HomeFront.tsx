@@ -7,7 +7,6 @@ import { useStore } from "@/components/store/StoreProvider";
 import { bestDiscounts } from "@/lib/home";
 import { offerCategoryProducts, OFFERS_SLUG } from "@/lib/offers";
 import { CategoryPills, type HomeFilter } from "./CategoryPills";
-import { DealStrip } from "./DealStrip";
 import { Departments } from "./Departments";
 import { QuickCards } from "./QuickCards";
 import { OfferBlocks } from "./OfferBlocks";
@@ -46,7 +45,6 @@ export function HomeFront({ view }: { view?: string | null }) {
         <>
           <OfferBlocks />
           <QuickCards onFilter={choose} />
-          <DealStrip />
           <Departments />
           <ProductGrid title="Descubre más productos" products={products} />
         </>
