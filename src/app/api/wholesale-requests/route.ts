@@ -1,5 +1,6 @@
 /** Alta pública de solicitudes mayoristas. No crea cuentas ni precios. */
 import { adminDb, isAdminConfigured } from "@/lib/firebase-server/admin";
+import { allowRequest } from "@/lib/firebase-server/rate-limit";
 import { fail } from "@/lib/firebase-server/require-admin";
 import { parseWholesaleRequest, type WholesaleRequest } from "@/lib/wholesale-request";
 
@@ -7,6 +8,9 @@ export async function POST(request: Request) {
   if (!isAdminConfigured()) return fail(503, "Las solicitudes no están configuradas.");
   const input = parseWholesaleRequest(await request.json().catch(() => null));
   if (!input) return fail(400, "Completa los campos obligatorios con un teléfono válido.");
+  if (!(await allowRequest(request, "wholesale", 5))) {
+    return fail(429, "Demasiadas solicitudes seguidas. Inténtalo más tarde.");
+  }
 
   try {
     // Una solicitud por teléfono: reenviar no la duplica ni reabre una resuelta.

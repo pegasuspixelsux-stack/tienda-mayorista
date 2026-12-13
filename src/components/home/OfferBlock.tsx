@@ -2,7 +2,7 @@
 
 /** Bloque clicable: abre la ficha; el botón agrega al carrito. */
 import dynamic from "next/dynamic";
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { PlusIcon } from "@/components/Icons";
 import { gradientCss } from "@/lib/offers";
@@ -27,10 +27,22 @@ export function OfferBlock({
   /** Marca de la tienda, arriba a la izquierda. */
   brand?: ReactNode;
 }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      setNear(true);
+      observer.disconnect();
+    }, { rootMargin: "300px" });
+    observer.observe(box.current!);
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <div className={`relative overflow-hidden ${className}`}
+    <div ref={box} className={`relative overflow-hidden ${className}`}
       style={slide.bare ? undefined : { background: gradientCss(slide.corner, slide.tone) }}>
-      {animate && <OfferPlayer {...slide} />}
+      {animate && near && <OfferPlayer {...slide} />}
       {href && <Link href={href} className="absolute inset-0 -outline-offset-4" aria-label={`${slide.title}, ${slide.price}`} />}
       {brand && <div className="pointer-events-none absolute top-3 left-3">{brand}</div>}
       {onAdd && (

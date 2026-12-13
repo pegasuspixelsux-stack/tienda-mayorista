@@ -23,7 +23,7 @@ export function HomeFront({ view }: { view?: string | null }) {
     return () => document.documentElement.classList.remove("portada");
   }, []);
 
-  if (status === "loading") return <HomeSkeleton />;
+  const loading = status === "loading";
   if (status === "error") {
     return <p role="alert" className="py-10 text-center text-danger">No se pudo cargar el catálogo. Recarga la página.</p>;
   }
@@ -49,9 +49,13 @@ export function HomeFront({ view }: { view?: string | null }) {
       <h1 className="sr-only">Inicio</h1>
       <CategoryPills value={filter} onChange={choose} />
 
-      {filter === "all" ? (
+      {/* El hero es fijo: sale ya en el HTML, sin esperar al catálogo. */}
+      {filter === "all" && !(loading && view) && <StoreHero />}
+
+      {loading ? (
+        <HomeSkeleton />
+      ) : filter === "all" ? (
         <>
-          <StoreHero />
           <ProductGrid title="Todos" products={products} pageSize={12} insert={<OfferBlocks />} />
           <Departments />
         </>

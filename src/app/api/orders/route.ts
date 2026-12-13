@@ -3,6 +3,7 @@
  * Sin sesión mayorista el pedido es de invitado, a precio público.
  */
 import { adminAuth, adminDb, isAdminConfigured } from "@/lib/firebase-server/admin";
+import { allowRequest } from "@/lib/firebase-server/rate-limit";
 import { deliveryTotals, GUEST_ID, MAX_GUEST_PENDING, orderNumber } from "@/lib/order-number";
 import { parseOrderRequest } from "@/lib/order-request";
 import { quoteOrder } from "@/lib/pricing";
@@ -27,6 +28,10 @@ export async function POST(request: Request) {
 
   const input = parseOrderRequest(await request.json().catch(() => null));
   if (!input) return fail(400, "Revisa los datos del pedido.");
+  // Margen amplio: varias personas pueden compartir IP en una red móvil.
+  if (!uid && !(await allowRequest(request, "orders", 30))) {
+    return fail(429, "Demasiados pedidos seguidos. Espera un rato o contacta al comercio.");
+  }
 
   try {
     const db = adminDb();
