@@ -52,7 +52,7 @@ export function OfferSlideComposition(props: OfferSlideProps) {
             {props.badge}
           </span>
         )}
-        <div style={{ ...enter(1), fontSize: unit * (low ? 0.95 : 1.35), fontWeight: 700, lineHeight: 1.18, letterSpacing: "-0.02em", display: "-webkit-box", WebkitLineClamp: low ? 2 : short ? 1 : tall ? 2 : 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+        <div style={{ ...enter(1), fontSize: unit * (low ? 0.95 : 1.35), fontWeight: 700, lineHeight: 1.18, letterSpacing: "-0.02em", display: "-webkit-box", WebkitLineClamp: short || tall ? 2 : 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
           {props.title}
         </div>
         {props.subtitle && !short && <div style={{ ...enter(2), fontSize: unit * 0.75, lineHeight: 1.3, ...(tall && { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }) }}>{props.subtitle}</div>}

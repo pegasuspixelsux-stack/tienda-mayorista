@@ -84,7 +84,7 @@ export function OfferBlocks({ compact = false }: { compact?: boolean }) {
           if (clientWidth) setIndex(Math.round(scrollLeft / clientWidth));
         }}>
         {/* Solo se animan el slide visible y sus vecinos. */}
-        {list.map((slide, i) => block(slide, `w-full shrink-0 snap-start ${compact ? "h-32 md:h-44" : "h-64 md:h-90"}`, Math.abs(i - index) <= 1))}
+        {list.map((slide, i) => block(slide, `w-full shrink-0 snap-start ${compact ? "aspect-[2/1]" : "h-64 md:h-90"}`, Math.abs(i - index) <= 1))}
       </div>
       {list.length > 1 && (
         <div className="mt-1 flex items-center justify-center">

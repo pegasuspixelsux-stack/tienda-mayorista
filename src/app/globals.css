@@ -132,6 +132,12 @@ html.portada {
   background-color: #b8deff;
 }
 
+/* Safari en iPhone toma del body el color de la barra de estado: azul de
+   fondo y degradado a blanco para el resto de la página. */
+html.portada body {
+  background: #b8deff linear-gradient(to bottom, #b8deff, #fff 660px);
+}
+
 /* Portada: cabecera, contenido y pie hasta 1440px. */
 html.portada .max-w-6xl {
   max-width: 90rem;

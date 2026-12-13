@@ -41,7 +41,7 @@ export function HomeFront({ view }: { view?: string | null }) {
   const title = filter === "offers" ? "Ofertas" : (categories.find((c) => c.id === filter)?.name ?? "");
 
   return (
-    <div className="relative isolate space-y-8 py-2 lg:space-y-12 lg:py-4">
+    <div className="relative isolate space-y-4 lg:space-y-12 lg:py-4">
       {/* Degradado celeste a todo el ancho; border-image no genera desplazamiento lateral. */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 -top-40 -z-10 !mt-0 h-[660px]"
         style={{ borderImage: "linear-gradient(to bottom, #b3dcff, rgb(179 220 255 / 0)) fill 0 // 0 100vw" }} />

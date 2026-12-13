@@ -51,7 +51,7 @@ export function ProductGrid({
   }
 
   return (
-    <section ref={top} data-grid className="scroll-mt-32 space-y-5">
+    <section ref={top} data-grid className="scroll-mt-32 space-y-4 lg:space-y-5">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-xl font-semibold">
           {title} <span className="text-sm font-normal text-muted tabular-nums">({products.length})</span>
@@ -67,7 +67,7 @@ export function ProductGrid({
           ))}
         </div>
       </div>
-      <ul className={`grid grid-flow-row-dense gap-3 md:gap-5 md:grid-cols-3 lg:grid-cols-4 ${columns === 1 ? "grid-cols-1" : "grid-cols-2"}`}>
+      <ul className={`grid grid-flow-row-dense gap-4 md:gap-5 md:grid-cols-3 lg:grid-cols-4 ${columns === 1 ? "grid-cols-1" : "grid-cols-2"}`}>
         {shown.map((product, index) => (
           <Fragment key={product.id}>
             <ProductCard product={product} />
