@@ -1,8 +1,8 @@
-/** Las tres ofertas de la portada. Se guardan en settings/offers. */
+/** Las cuatro ofertas de la portada. Se guardan en settings/offers. */
 import type { Category, FrontOffer, OfferCorner, OfferTone, Product } from "../types";
 import { parseMoney } from "./csv";
 
-export const OFFER_SLOTS = 3;
+export const OFFER_SLOTS = 4;
 
 export const OFFER_CORNERS: Record<OfferCorner, { label: string; css: string }> = {
   "top-right": { label: "Arriba a la derecha", css: "top right" },
@@ -26,6 +26,7 @@ const LOOKS: Pick<FrontOffer, "badge" | "corner" | "tone">[] = [
   { badge: "OFERTA DEL DÍA", corner: "top-right", tone: "amber" },
   { badge: "PACK AHORRO", corner: "bottom-left", tone: "green" },
   { badge: "DESTACADO", corner: "top-left", tone: "cobalt" },
+  { badge: "IMPERDIBLE", corner: "bottom-right", tone: "red" },
 ];
 
 export const blankOffer = (slot: number): FrontOffer => ({
@@ -50,7 +51,7 @@ export function offerCategoryProducts(products: readonly Product[], categories: 
 }
 
 /**
- * Los tres bloques. Con categoría Ofertas salen solo de ella: primero los
+ * Los cuatro bloques. Con categoría Ofertas salen solo de ella: primero los
  * configurados y el resto se completa. Sin ella, los configurados o, si no
  * hay ninguno, productos del catálogo.
  */

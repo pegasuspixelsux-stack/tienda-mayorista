@@ -54,6 +54,6 @@ describe("categoría Ofertas", () => {
   });
   it("sin productos en ella se usa el resto del catálogo", () => {
     expect(ids(offerSlides([offer()], seedProducts, categories))).toEqual([product.id]);
-    expect(offerSlides([], seedProducts, seedCategories)).toHaveLength(3);
+    expect(offerSlides([], seedProducts, seedCategories)).toHaveLength(4);
   });
 });

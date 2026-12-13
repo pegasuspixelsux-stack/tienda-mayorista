@@ -1,6 +1,6 @@
 "use client";
 
-/** Las tres ofertas de la portada, con vista previa y recorte de fondo. */
+/** Las ofertas de la portada, con vista previa y recorte de fondo. */
 import { useState, type FormEvent } from "react";
 import { OfferBlock } from "@/components/home/OfferBlock";
 import { offerSlide } from "@/components/home/offerSlide";
@@ -80,7 +80,7 @@ function Editor({ initial }: { initial: FrontOffer[] }) {
             </label>
             {product && (
               <>
-                <OfferBlock className="h-56"
+                <OfferBlock className="h-56 rounded-2xl"
                   slide={offerSlide(offer, product,
                     priceProduct(product, 1, { tierDiscounts: settings.tierDiscounts, offers: [{ ...offer, promoPrice }] }),
                     settings)} />

@@ -21,10 +21,10 @@ export function OfferBlock({
   className?: string;
 }) {
   return (
-    <div className={`relative overflow-hidden rounded-2xl shadow-card ${className}`}
+    <div className={`relative overflow-hidden ${className}`}
       style={{ background: gradientCss(slide.corner, slide.tone) }}>
       <OfferPlayer {...slide} />
-      {href && <Link href={href} className="absolute inset-0 rounded-2xl" aria-label={`${slide.title}, ${slide.price}`} />}
+      {href && <Link href={href} className="absolute inset-0 -outline-offset-4" aria-label={`${slide.title}, ${slide.price}`} />}
       {onAdd && (
         <button type="button" onClick={onAdd} aria-label={`Agregar ${slide.title} al carrito`}
           className="absolute right-3 bottom-3 flex min-h-11 items-center gap-1 rounded-full bg-white px-4 text-sm font-semibold text-ink shadow-card active:scale-[0.97]">

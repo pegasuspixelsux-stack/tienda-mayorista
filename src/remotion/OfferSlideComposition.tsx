@@ -24,7 +24,9 @@ export function OfferSlideComposition(props: OfferSlideProps) {
   const frame = useCurrentFrame();
   const { fps, width, height, durationInFrames } = useVideoConfig();
   const { ink } = OFFER_TONES[props.tone];
-  const unit = Math.min(width / (width >= 600 ? 24 : 18), height / 12);
+  // En un panel angosto y alto, la foto va arriba y el texto abajo.
+  const tall = height > width * 0.95;
+  const unit = tall ? Math.min(width / 15, height / 22) : Math.min(width / (width >= 600 ? 24 : 18), height / 12);
   // Salida corta al final para que el reinicio no salte.
   const leaving = interpolate(frame, [durationInFrames - 10, durationInFrames - 1], [1, 0], {
     extrapolateLeft: "clamp", extrapolateRight: "clamp",
@@ -38,13 +40,15 @@ export function OfferSlideComposition(props: OfferSlideProps) {
 
   return (
     <AbsoluteFill style={{ background: gradientCss(props.corner, props.tone), color: ink }}>
-      <div style={{ position: "absolute", top: 0, bottom: 0, left: 0, width: "60%", display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "flex-start", gap: unit * 0.35, paddingLeft: unit }}>
+      <div style={{ position: "absolute", left: 0, bottom: 0, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: unit * 0.35, paddingLeft: unit,
+        // Alto: deja libre la franja inferior para el botón.
+        ...(tall ? { top: "42%", width: "100%", paddingRight: unit, justifyContent: "flex-start" } : { top: 0, width: "60%", justifyContent: "center" }) }}>
         {props.badge && (
           <span style={{ ...enter(0), fontSize: unit * 0.62, fontWeight: 700, letterSpacing: "0.06em", background: ink, color: ink === "#ffffff" ? "#1d1d1f" : "#ffffff", borderRadius: 999, padding: `${unit * 0.2}px ${unit * 0.6}px` }}>
             {props.badge}
           </span>
         )}
-        <div style={{ ...enter(1), fontSize: unit * 1.35, fontWeight: 700, lineHeight: 1.18, letterSpacing: "-0.02em", display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+        <div style={{ ...enter(1), fontSize: unit * 1.35, fontWeight: 700, lineHeight: 1.18, letterSpacing: "-0.02em", display: "-webkit-box", WebkitLineClamp: tall ? 2 : 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
           {props.title}
         </div>
         {props.subtitle && <div style={{ ...enter(2), fontSize: unit * 0.75, lineHeight: 1.3 }}>{props.subtitle}</div>}
@@ -54,7 +58,7 @@ export function OfferSlideComposition(props: OfferSlideProps) {
         </div>
       </div>
       {props.imageUrl && (
-        <div style={{ position: "absolute", top: "8%", bottom: "20%", right: unit * 0.6, width: "36%", display: "flex", alignItems: "center", justifyContent: "center", opacity: leaving * Math.min(1, pop), transform: `translateY(${float}px) scale(${interpolate(pop, [0, 1], [0.85, 1])})` }}>
+        <div style={{ position: "absolute", ...(tall ? { top: "5%", height: "33%", left: unit, right: unit } : { top: "8%", bottom: "20%", right: unit * 0.6, width: "36%" }), display: "flex", alignItems: "center", justifyContent: "center", opacity: leaving * Math.min(1, pop), transform: `translateY(${float}px) scale(${interpolate(pop, [0, 1], [0.85, 1])})` }}>
           <Img
             src={props.imageUrl}
             style={props.cutout

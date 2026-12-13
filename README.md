@@ -35,10 +35,11 @@ confirmado el pago.
 
 ## Ofertas de la portada
 
-Tres bloques animados con Remotion (`src/remotion/`). Se eligen en
+Una caja con cuatro ofertas en fila, animadas con Remotion (`src/remotion/`). Se eligen en
 Configuración → Ofertas Front Page y se guardan en `settings/offers`. El precio
 promocional es el que se cobra; un mayorista paga el menor entre la oferta y su
-precio de nivel. Sin ofertas guardadas se destacan tres productos a su precio.
+precio de nivel. Si existe la categoría «Ofertas», los productos salen de ella; si no, y no hay
+ofertas guardadas, se destacan cuatro productos a su precio.
 
 "Recortar fondo a PNG" usa `@imgly/background-removal` en el navegador del
 administrador; la primera vez descarga el modelo desde el CDN de IMG.LY.
