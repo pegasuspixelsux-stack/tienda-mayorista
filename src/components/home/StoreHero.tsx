@@ -28,7 +28,7 @@ export function StoreHero() {
         <p className="max-w-md text-sm leading-relaxed text-white/85 lg:text-base">
           Compra al detalle como invitado o entra con tu cuenta mayorista y accede a precios por volumen.
         </p>
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-3 self-stretch max-lg:justify-center">
           <button type="button" className="inline-flex min-h-11 items-center rounded-full bg-white px-5 text-sm font-semibold text-ink active:scale-[0.97]"
             onClick={(e) => e.currentTarget.closest("section")?.parentElement?.querySelector("[data-grid]")?.scrollIntoView({ behavior: "smooth" })}>
             Ver productos
