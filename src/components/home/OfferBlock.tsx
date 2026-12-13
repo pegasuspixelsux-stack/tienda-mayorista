@@ -27,7 +27,8 @@ export function OfferBlock({
       {href && <Link href={href} className="absolute inset-0 -outline-offset-4" aria-label={`${slide.title}, ${slide.price}`} />}
       {onAdd && (
         <button type="button" onClick={onAdd} aria-label={`Agregar ${slide.title} al carrito`}
-          className="absolute right-3 bottom-3 flex min-h-11 items-center gap-1 rounded-full bg-white px-4 text-sm font-semibold text-ink shadow-card active:scale-[0.97]">
+          className={`absolute flex min-h-11 items-center gap-1 rounded-full bg-white px-4 text-sm font-semibold text-ink shadow-card active:scale-[0.97] ${
+            slide.split ? "bottom-3 left-1/2 -translate-x-1/2" : "right-3 bottom-3"}`}>
           <PlusIcon size={18} />Agregar
         </button>
       )}

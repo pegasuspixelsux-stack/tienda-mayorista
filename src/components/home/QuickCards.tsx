@@ -25,7 +25,7 @@ export function QuickCards({ onFilter }: { onFilter: (id: string) => void }) {
   const suggested = (pictured.length ? pictured : products).slice(-4);
 
   return (
-    <div className={`${carousel} -mx-4 scroll-px-4 px-4 pb-2 md:mx-0 md:grid md:grid-cols-4 md:overflow-visible md:px-4`}>
+    <div className={`${carousel} -mx-4 scroll-px-4 px-4 pb-2 md:mx-0 md:grid md:grid-cols-4 md:overflow-visible md:px-0`}>
       <Card title={again.length ? "Pedir de nuevo" : "Recomendados"}
         footer={<Link href={user ? "/cuenta" : "/acceso"} className="text-accent">{user ? "Ver mi cuenta →" : "Entrar →"}</Link>}>
         {!sessionReady ? <Skeleton className="h-40" /> : <Thumbs products={again.length ? again : suggested} quickAdd={again.length > 0} />}
