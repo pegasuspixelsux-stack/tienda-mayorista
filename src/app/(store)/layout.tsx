@@ -11,7 +11,7 @@ export default function StoreLayout({ children }: { children: React.ReactNode })
   return (
     <StoreProvider>
       <Header />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-3 pb-8 md:pb-10">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-5 pb-12 md:px-8 md:pb-16">
         <MaintenanceGate>{children}</MaintenanceGate>
       </main>
       <Footer />

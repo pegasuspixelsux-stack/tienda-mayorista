@@ -230,6 +230,7 @@ function useAdminValue() {
     const user: UserProfile = {
       ...current,
       ...fields,
+      taxId: fields.taxId,
       role: "wholesale",
       id: id ?? `demo-${Date.now()}`,
       favoriteProductIds: current?.favoriteProductIds ?? [],

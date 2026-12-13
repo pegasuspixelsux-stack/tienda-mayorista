@@ -128,6 +128,11 @@ dialog::backdrop {
 }
 
 /* Portada: el color de arriba también detrás del rebote y de la barra de estado. */
-html:has([data-top-gradient]) {
+html.portada {
   background-color: #b8deff;
+}
+
+/* Portada: cabecera, contenido y pie hasta 1440px. */
+html.portada .max-w-6xl {
+  max-width: 90rem;
 }

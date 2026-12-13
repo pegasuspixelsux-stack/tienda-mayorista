@@ -71,6 +71,7 @@ export async function POST(request: Request) {
         categories: categorySnaps.docs.map((d) => d.data() as Category),
         settings: { ...settings, offers: (offersSnap.data()?.items as FrontOffer[] | undefined) ?? [] },
         customer: user,
+        taxExempt: input.taxExempt,
       });
       if (quote.issues.length > 0) {
         return fail(409, "El carrito cambió. Revísalo antes de confirmar.", { issues: quote.issues });
@@ -93,6 +94,7 @@ export async function POST(request: Request) {
         status: "pending_payment",
         lines: quote.lines,
         totals,
+        ...(totals.taxExempt !== undefined && { taxId: user!.taxId }),
         paymentMethod: input.paymentMethod,
         deliveryAddress: input.deliveryAddress,
         notes: input.notes,

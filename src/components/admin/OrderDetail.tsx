@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { ChatIcon, CheckIcon, ChevronLeftIcon, PrinterIcon } from "@/components/Icons";
-import { taxLabel } from "@/lib/order-number";
+import { taxRow } from "@/lib/order-number";
 import { canMoveTo, ORDER_STATUSES, whatsappUrl } from "@/lib/orders-admin";
 import { formatMoney } from "@/lib/pricing";
 import { ORDER_STATUS_LABELS, PAYMENT_LABELS, type OrderStatus } from "@/types";
@@ -37,7 +37,7 @@ export function OrderDetail() {
     ["Precio de lista", order.totals.listSubtotal],
     ["Ahorro por nivel", -order.totals.savings],
     ["Envío", order.totals.shipping],
-    ...(order.totals.tax !== undefined ? [[taxLabel(order.totals.taxIncluded), order.totals.tax] as [string, number]] : []),
+    ...[taxRow(order.totals)].filter((row) => row !== null),
     ["Total", order.totals.total],
   ];
 
@@ -79,6 +79,7 @@ export function OrderDetail() {
 
       <section className="rounded-card bg-surface p-4">
         <h2 className="text-lg font-semibold">Productos · Nivel {order.priceTier}</h2>
+        {order.taxId && <p className="text-sm font-semibold">Sin impuesto · RUT {order.taxId}</p>}
         <ul className="mt-2 text-sm tabular-nums">
           {order.lines.map((l) => (
             <li key={l.productId} className="flex break-inside-avoid justify-between gap-3 border-b border-hairline py-1.5">

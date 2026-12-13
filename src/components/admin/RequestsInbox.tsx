@@ -59,6 +59,7 @@ function RequestCard({ request, onApproved }: { request: WholesaleRequest; onApp
       businessName: request.businessName,
       phone: request.phone,
       address: request.address,
+      taxId: request.taxId,
       priceTier: tier,
       status: "active",
       pin,
@@ -91,7 +92,7 @@ function RequestCard({ request, onApproved }: { request: WholesaleRequest; onApp
       <p className="text-muted">
         {request.contactName} · <span className="tabular-nums">{request.phone}</span> · {request.address}
       </p>
-      {request.taxId && <p>RUT / datos fiscales: {request.taxId}</p>}
+      {request.taxId && <p>RUT / datos fiscales: {request.taxId} (al aprobar podrá comprar sin impuesto)</p>}
       {request.notes && <p>{request.notes}</p>}
       <p className="text-xs text-muted">{new Intl.DateTimeFormat(settings.locale, { dateStyle: "medium" }).format(request.createdAt)}</p>
       <div className="flex flex-wrap items-end gap-3">

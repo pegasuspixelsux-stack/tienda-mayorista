@@ -1,6 +1,6 @@
 "use client";
 
-/** Fila 1: marca, modo de compra y carrito. Fila 2: buscador. */
+/** Marca, modo de compra y carrito; el buscador baja a una segunda fila salvo en escritorio. */
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -23,8 +23,8 @@ export function Header() {
 
   return (
     <header className={`sticky top-0 z-20 border-b pt-[env(safe-area-inset-top)] ${scrolled ? "material border-hairline" : "border-transparent"}`}>
-      <div className="mx-auto max-w-6xl px-3 py-2 md:px-4">
-        <div className="flex items-center gap-2">
+      <div className="mx-auto max-w-6xl px-4 py-3 md:px-8">
+        <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap">
           <Link href="/" aria-label={`${settings.businessName}: inicio`} className="flex min-h-11 min-w-0 items-center gap-2">
             {settings.headerStyle === "logo" && settings.logoUrl ? (
               <Image src={settings.logoUrl} alt="" width={144} height={36} unoptimized className="h-9 w-auto max-w-full min-w-0 object-contain object-left md:max-w-44" />
@@ -39,6 +39,9 @@ export function Header() {
               </>
             )}
           </Link>
+          <div className="order-last flex w-full lg:order-none lg:mx-4 lg:w-auto lg:flex-1">
+            <SearchBox />
+          </div>
           <BuyModeSwitch className="ml-auto shrink-0" />
           <Link href={user ? "/cuenta" : "/acceso"} className="btn-icon max-md:hidden" aria-label={user ? "Mi cuenta" : "Acceso mayorista"}>
             <UserIcon />
@@ -47,9 +50,6 @@ export function Header() {
             <CartIcon />
             <Badge count={cartCount} />
           </button>
-        </div>
-        <div className="mt-1 flex">
-          <SearchBox />
         </div>
       </div>
       {(isDemo || isSample) && (

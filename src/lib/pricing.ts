@@ -92,13 +92,15 @@ export interface QuoteInput {
   items: readonly CartItem[];
   products: readonly Product[];
   categories: readonly Category[];
-  customer: (PricingCustomer & Pick<UserProfile, "role">) | null;
+  customer: (PricingCustomer & Pick<UserProfile, "role" | "taxId">) | null;
+  /** El cliente pide no pagar impuesto; solo vale para un mayorista con RUT. */
+  taxExempt?: boolean;
   settings: Pick<StoreSettings, "tierDiscounts" | "shippingFee" | "wholesaleMinimumOrder" | "taxPercent" | "taxIncluded"> & {
     offers?: readonly FrontOffer[];
   };
 }
 
-export function quoteOrder({ items, products, categories, customer, settings }: QuoteInput): Quote {
+export function quoteOrder({ items, products, categories, customer, settings, taxExempt }: QuoteInput): Quote {
   const tier = effectiveTier(customer);
   const issues: QuoteIssue[] = [];
 
@@ -144,6 +146,9 @@ export function quoteOrder({ items, products, categories, customer, settings }: 
   const rate = settings.taxPercent ?? 0;
   const included = settings.taxIncluded ?? false;
   const tax = Math.round((subtotal * rate) / (included ? 100 + rate : 100));
+  const exempt = Boolean(taxExempt && rate > 0 && customer?.role === "wholesale" && customer.status === "active" && customer.taxId);
+  // Si el precio ya lo incluía, se descuenta; si se sumaba, no se suma.
+  const taxDue = included ? (exempt ? -tax : 0) : exempt ? 0 : tax;
 
   if (customer?.role === "wholesale" && lines.length > 0 && subtotal < settings.wholesaleMinimumOrder) {
     issues.push({ code: "below_wholesale_minimum", minimum: settings.wholesaleMinimumOrder, subtotal });
@@ -157,8 +162,9 @@ export function quoteOrder({ items, products, categories, customer, settings }: 
       savings: listSubtotal - subtotal,
       subtotal,
       shipping,
-      total: subtotal + shipping + (included ? 0 : tax),
-      ...(rate > 0 && { tax, taxIncluded: included }),
+      total: subtotal + shipping + taxDue,
+      ...(rate > 0 && { tax: exempt ? 0 : tax, taxIncluded: included }),
+      ...(exempt && { taxExempt: tax }),
     },
     issues,
   };

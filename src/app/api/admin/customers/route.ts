@@ -61,6 +61,7 @@ export async function POST(request: Request) {
       ...(input.businessName && { businessName: input.businessName }),
       phone: input.phone,
       ...(input.address && { address: input.address }),
+      ...(input.taxId && { taxId: input.taxId }),
     };
 
     const batch = db.batch();

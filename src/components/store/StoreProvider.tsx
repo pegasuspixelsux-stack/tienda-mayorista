@@ -221,6 +221,7 @@ function useStoreValue() {
   const session = useLiveSession();
   const [cart, setCart] = useStored("cart", EMPTY_CART);
   const [cartOpen, setCartOpen] = useState(false);
+  const [taxExempt, setTaxExempt] = useState(false);
   // Pestaña del modal de acceso mayorista; null = cerrado.
   const [access, setAccess] = useState<AccessTab | null>(null);
   const [myOrders, setMyOrders] = useStored(MY_ORDERS_KEY, NO_SAVED_ORDERS);
@@ -237,7 +238,7 @@ function useStoreValue() {
   const products = hidden.size ? catalog.products.filter((p) => !hidden.has(p.categoryId)) : catalog.products;
   const user = isFirebaseConfigured ? session.user : demo.user;
   const tier = effectiveTier(user);
-  const quote = quoteOrder({ items: cart, products, categories, settings: { ...settings, offers }, customer: user });
+  const quote = quoteOrder({ items: cart, products, categories, settings: { ...settings, offers }, customer: user, taxExempt });
 
   function setQuantity(productId: string, quantity: number) {
     setCart(setCartQuantity(cart, productId, quantity));
@@ -282,6 +283,7 @@ function useStoreValue() {
         status: "pending_payment",
         lines: quote.lines,
         totals: deliveryTotals(quote.totals, input.deliveryAddress),
+        ...(quote.totals.taxExempt !== undefined && { taxId: account?.taxId }),
         paymentMethod: input.paymentMethod,
         deliveryAddress: input.deliveryAddress,
         notes: input.notes,
@@ -298,7 +300,7 @@ function useStoreValue() {
     const response = await fetch("/api/orders", {
       method: "POST",
       headers: { "content-type": "application/json", ...(token && { authorization: `Bearer ${token}` }) },
-      body: JSON.stringify({ ...input, items: cart, expectedTotal: deliveryTotals(quote.totals, input.deliveryAddress).total }),
+      body: JSON.stringify({ ...input, items: cart, taxExempt, expectedTotal: deliveryTotals(quote.totals, input.deliveryAddress).total }),
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error ?? "No se pudo crear el pedido.");
@@ -328,6 +330,8 @@ function useStoreValue() {
     setQuantity,
     setQuantities,
     quote,
+    taxExempt,
+    setTaxExempt,
     cartOpen,
     setCartOpen,
     access,

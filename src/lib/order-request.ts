@@ -13,6 +13,8 @@ export interface OrderRequest {
   notes: string;
   /** Total que vio el cliente; si el real difiere, se le pide revisar. */
   expectedTotal: Cents;
+  /** Mayorista con RUT que pide no pagar impuesto. */
+  taxExempt?: boolean;
   /** Obligatorios sin cuenta mayorista. */
   customerName?: string;
   customerPhone?: string;
@@ -57,5 +59,6 @@ export function parseOrderRequest(body: unknown): OrderRequest | null {
     deliveryAddress: address,
     notes: notes.trim(),
     expectedTotal: expectedTotal as number,
+    ...((body as Record<string, unknown>).taxExempt === true && { taxExempt: true }),
   };
 }

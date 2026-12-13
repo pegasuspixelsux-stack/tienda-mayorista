@@ -8,7 +8,14 @@ export function deliveryTotals<T extends { shipping: number; total: number }>(to
   return address === PICKUP ? { ...totals, shipping: 0, total: totals.total - totals.shipping } : totals;
 }
 
-export const taxLabel = (included?: boolean) => (included ? "Impuesto (incluido)" : "Impuesto");
+/** Fila de impuesto de un resumen; con RUT, lo descontado o el cero. */
+export function taxRow({ tax, taxIncluded, taxExempt }: { tax?: number; taxIncluded?: boolean; taxExempt?: number }): [string, number] | null {
+  if (tax === undefined) return null;
+  if (taxExempt !== undefined) {
+    return taxIncluded ? ["Impuesto descontado (RUT)", -taxExempt] : ["Impuesto (exento por RUT)", 0];
+  }
+  return [taxIncluded ? "Impuesto (incluido)" : "Impuesto", tax];
+}
 
 /** La primera orden es ORD-1001. */
 export const orderNumber = (sequence: number) => `ORD-${1000 + sequence}`;

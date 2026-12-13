@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { CheckIcon } from "@/components/Icons";
-import { PICKUP, taxLabel } from "@/lib/order-number";
+import { PICKUP, taxRow } from "@/lib/order-number";
 import { formatMoney } from "@/lib/pricing";
 import { PAYMENT_LABELS, type Order } from "@/types";
 import { useStore } from "./StoreProvider";
@@ -10,6 +10,7 @@ import { useStore } from "./StoreProvider";
 export function OrderConfirmation({ order, onClose }: { order: Order; onClose: () => void }) {
   const { settings } = useStore();
   const money = (amount: number) => formatMoney(amount, settings);
+  const tax = taxRow(order.totals);
   const phone = settings.phone.replace(/\D/g, "");
   const delivery = order.deliveryAddress === PICKUP ? PICKUP : `Entrega en ${order.deliveryAddress}`;
   // Datos para pagar según el método elegido.
@@ -19,7 +20,8 @@ export function OrderConfirmation({ order, onClose }: { order: Order; onClose: (
     order.customerName,
     ...order.lines.map((l) => `${l.quantity} × ${l.name}: ${money(l.lineTotal)}`),
     `Envío: ${money(order.totals.shipping)}`,
-    ...(order.totals.tax !== undefined ? [`${taxLabel(order.totals.taxIncluded)}: ${money(order.totals.tax)}`] : []),
+    ...(tax ? [`${tax[0]}: ${money(tax[1])}`] : []),
+    ...(order.taxId ? [`RUT: ${order.taxId}`] : []),
     `Total: ${money(order.totals.total)}`,
     PAYMENT_LABELS[order.paymentMethod],
     delivery,
@@ -40,8 +42,8 @@ export function OrderConfirmation({ order, onClose }: { order: Order; onClose: (
           </li>
         ))}
         <li className="flex justify-between"><span>Envío</span><span className="tabular-nums">{money(order.totals.shipping)}</span></li>
-        {order.totals.tax !== undefined && (
-          <li className="flex justify-between"><span>{taxLabel(order.totals.taxIncluded)}</span><span className="tabular-nums">{money(order.totals.tax)}</span></li>
+        {tax && (
+          <li className="flex justify-between"><span>{tax[0]}</span><span className="tabular-nums">{money(tax[1])}</span></li>
         )}
         <li className="flex justify-between text-base font-semibold"><span>Total</span><span className="tabular-nums">{money(order.totals.total)}</span></li>
       </ul>

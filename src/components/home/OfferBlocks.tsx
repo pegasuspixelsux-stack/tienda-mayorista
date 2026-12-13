@@ -1,9 +1,9 @@
 "use client";
 
 /** Portada: en móvil, un slide a todo el ancho que rota solo; en escritorio,
- * un hero de 4 columnas (presentación y 3 ofertas). "compact": la segunda tanda, a media altura y en orden inverso. */
+ * el hero de la tienda, sin ofertas. "compact": la segunda tanda, a media altura y en orden inverso. */
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { StoreIntro } from "./StoreIntro";
+import { StoreHero } from "./StoreHero";
 import { useStore } from "@/components/store/StoreProvider";
 import { gradientCss, offerSlides } from "@/lib/offers";
 import { OfferBlock } from "./OfferBlock";
@@ -61,12 +61,13 @@ export function OfferBlocks({ compact = false }: { compact?: boolean }) {
       onAdd={compact && !desktop ? undefined : () => setQuantity(product.id, quantityOf(product.id) + 1)} />
   );
 
+  if (desktop && !compact) return <StoreHero />;
+
   if (desktop) {
     return (
-      <section aria-label={compact ? "Más ofertas" : "Ofertas"} className={`grid gap-3 rounded-3xl p-3 shadow-card ${compact ? "grid-cols-3" : "grid-cols-4"}`}
+      <section aria-label="Más ofertas" className="grid grid-cols-3 gap-5 rounded-3xl p-5 shadow-card"
         style={{ background: gradientCss("top-right", "cobalt") }}>
-        {!compact && <StoreIntro />}
-        {list.slice(0, 3).map((slide) => block(slide, `rounded-2xl ${compact ? "h-40" : "h-84"}`, true, true))}
+        {list.slice(0, 3).map((slide) => block(slide, "h-56 rounded-2xl", true, true))}
       </section>
     );
   }

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CloseIcon, TrashIcon } from "@/components/Icons";
-import { deliveryTotals, PICKUP, taxLabel } from "@/lib/order-number";
+import { deliveryTotals, PICKUP, taxRow } from "@/lib/order-number";
 import { normalizePhone } from "@/lib/phone";
 import { formatMoney, type QuoteIssue } from "@/lib/pricing";
 import { PAYMENT_LABELS, PAYMENT_METHODS, type Order, type PaymentMethod } from "@/types";
@@ -16,7 +16,7 @@ import { useStore } from "./StoreProvider";
 const requestId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
 export function CartDrawer() {
-  const { cartOpen, setCartOpen, cart, quote, products, settings, user, setQuantity, placeOrder, status, isSample } = useStore();
+  const { cartOpen, setCartOpen, cart, quote, products, settings, user, setQuantity, placeOrder, status, isSample, taxExempt, setTaxExempt } = useStore();
   const dialog = useRef<HTMLDialogElement>(null);
   const attempt = useRef("");
   const [placed, setPlaced] = useState<Order | null>(null);
@@ -26,6 +26,7 @@ export function CartDrawer() {
   const money = (amount: number) => formatMoney(amount, settings);
   const account = user?.role === "wholesale" ? user : null;
   const totals = deliveryTotals(quote.totals, pickup ? PICKUP : "");
+  const tax = taxRow(totals);
 
   useEffect(() => {
     if (cartOpen) dialog.current?.showModal();
@@ -130,10 +131,17 @@ export function CartDrawer() {
               {quote.totals.savings > 0 && (
                 <Row label={`Ahorro Nivel ${quote.tier}`} value={`−${money(quote.totals.savings)}`} className="font-semibold text-success" />
               )}
-              <Row label="Envío" value={money(totals.shipping)} />
-              {totals.tax !== undefined && <Row label={taxLabel(totals.taxIncluded)} value={money(totals.tax)} />}
+              <Row label="Envío" value={totals.shipping > 0 ? money(totals.shipping) : "Gratis"} />
+              {tax && <Row label={tax[0]} value={money(tax[1])} />}
               <Row label="Total" value={money(totals.total)} className="pt-1 text-lg font-semibold" />
             </dl>
+
+            {account?.taxId && Boolean(settings.taxPercent) && (
+              <label className="mb-3 flex min-h-11 items-center gap-2 text-sm font-medium">
+                <input type="checkbox" className="size-5 accent-accent" checked={taxExempt} onChange={(e) => setTaxExempt(e.target.checked)} />
+                No pagar impuesto (RUT {account.taxId})
+              </label>
+            )}
 
             {quote.issues.length > 0 && (
               <ul role="alert" className="mb-3 space-y-1 rounded-xl bg-surface p-3 text-sm text-warning">

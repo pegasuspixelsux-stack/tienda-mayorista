@@ -43,6 +43,8 @@ export interface UserProfile {
   /** Formato E.164, p. ej. +15550100001 */
   phone?: string;
   address?: string;
+  /** RUT: permite al mayorista comprar sin impuesto. Solo lo asigna un administrador. */
+  taxId?: string;
   favoriteProductIds: string[];
   createdAt: EpochMs;
   lastOrderAt?: EpochMs;
@@ -140,6 +142,8 @@ export interface OrderTotals {
   tax?: Cents;
   /** true: ya estaba dentro de los precios y no se suma al total. */
   taxIncluded?: boolean;
+  /** Impuesto que no se cobró por comprar con RUT. */
+  taxExempt?: Cents;
 }
 
 /** orders/{id} (se crea y modifica solo desde el backend) */
@@ -154,6 +158,8 @@ export interface Order {
   status: OrderStatus;
   lines: OrderLine[];
   totals: OrderTotals;
+  /** RUT con el que se pidió no pagar impuesto. */
+  taxId?: string;
   paymentMethod: PaymentMethod;
   deliveryAddress: string;
   notes: string;

@@ -46,3 +46,32 @@ describe("precios por nivel", () => {
     expect(quote(null, { taxPercent: 22, taxIncluded: true }, 1).totals.total).toBe(price + 600);
   });
 });
+
+describe("exención de impuesto por RUT", () => {
+  const base = {
+    items: [{ productId: seedProducts[0].id, quantity: 1 }],
+    products: seedProducts,
+    categories: seedCategories,
+  };
+  const settings = { ...seedSettings, shippingFee: 600, taxPercent: 22, wholesaleMinimumOrder: 0 };
+  const wholesale = { role: "wholesale" as const, status: "active" as const, priceTier: 1 as const, taxId: "211234560018" };
+  const run = (customer: typeof wholesale | null, extra: object = {}) =>
+    quoteOrder({ ...base, customer, taxExempt: true, settings: { ...settings, ...extra } }).totals;
+
+  it("no suma el impuesto a un mayorista con RUT", () => {
+    const totals = run(wholesale);
+    expect(totals.tax).toBe(0);
+    expect(totals.total).toBe(totals.subtotal + 600);
+  });
+
+  it("lo descuenta si el precio ya lo incluía", () => {
+    const totals = run(wholesale, { taxIncluded: true });
+    expect(totals.total).toBe(totals.subtotal + 600 - totals.taxExempt!);
+    expect(totals.taxExempt).toBe(Math.round((totals.subtotal * 22) / 122));
+  });
+
+  it("se ignora sin RUT o sin cuenta", () => {
+    expect(run({ ...wholesale, taxId: "" }).taxExempt).toBeUndefined();
+    expect(run(null).taxExempt).toBeUndefined();
+  });
+});

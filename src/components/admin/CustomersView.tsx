@@ -95,6 +95,7 @@ function CustomerDialog({ user, onClose }: { user?: UserProfile; onClose: () => 
       businessName: value("businessName"),
       phone,
       address: value("address"),
+      taxId: value("taxId"),
       priceTier: Number(value("priceTier")),
       status: value("status"),
       pin,
@@ -125,6 +126,7 @@ function CustomerDialog({ user, onClose }: { user?: UserProfile; onClose: () => 
         <label className="block">Negocio<input name="businessName" defaultValue={user?.businessName} className="field mt-1 w-full" /></label>
         <label className="block">Teléfono<input name="phone" type="tel" required defaultValue={user?.phone} className="field mt-1 w-full" /></label>
         <label className="block">Dirección<input name="address" defaultValue={user?.address} className="field mt-1 w-full" /></label>
+        <label className="block">RUT (permite comprar sin impuesto)<input name="taxId" maxLength={40} defaultValue={user?.taxId} className="field mt-1 w-full" /></label>
         <div className="grid grid-cols-2 gap-3">
           <label className="block">Nivel de precio
             <select name="priceTier" defaultValue={user?.priceTier ?? 2} className="field mt-1 w-full">
