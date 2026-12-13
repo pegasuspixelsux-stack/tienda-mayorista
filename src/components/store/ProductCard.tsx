@@ -25,7 +25,8 @@ export function FavoriteButton({ product }: { product: Product }) {
 export function ProductCard({ product }: { product: Product }) {
   return (
     <li className="relative flex flex-col gap-2 rounded-card border border-hairline bg-canvas p-2.5">
-      <ProductImage product={product} />
+      {/* "multiply": el blanco propio de la foto deja ver el degradado. */}
+      <ProductImage product={product} className="isolate bg-[radial-gradient(circle_at_bottom_right,#c4e2ff,#f7fbff_75%)] [&_img]:mix-blend-multiply" />
       <div className="absolute top-3 left-3 z-10">
         <FavoriteButton product={product} />
       </div>
