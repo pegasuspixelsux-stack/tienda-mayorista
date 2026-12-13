@@ -29,7 +29,7 @@ export function OfferBlock({
 }) {
   return (
     <div className={`relative overflow-hidden ${className}`}
-      style={{ background: gradientCss(slide.corner, slide.tone) }}>
+      style={slide.bare ? undefined : { background: gradientCss(slide.corner, slide.tone) }}>
       {animate && <OfferPlayer {...slide} />}
       {href && <Link href={href} className="absolute inset-0 -outline-offset-4" aria-label={`${slide.title}, ${slide.price}`} />}
       {brand && <div className="pointer-events-none absolute top-3 left-3">{brand}</div>}

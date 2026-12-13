@@ -1,10 +1,11 @@
 "use client";
 
-/** Portada: las ofertas en un solo slide a todo el ancho, que rota solo.
- * "compact": la segunda tanda, a media altura y en orden inverso. */
+/** Portada: en móvil, un slide a todo el ancho que rota solo; en escritorio,
+ * un hero de 4 columnas (presentación y 3 ofertas). "compact": la segunda tanda, a media altura y en orden inverso. */
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { StoreIntro } from "./StoreIntro";
 import { useStore } from "@/components/store/StoreProvider";
-import { offerSlides } from "@/lib/offers";
+import { gradientCss, offerSlides } from "@/lib/offers";
 import { OfferBlock } from "./OfferBlock";
 import { offerSlide } from "./offerSlide";
 import { StoreMark } from "./StoreMark";
@@ -12,11 +13,19 @@ import { carousel } from "./shared";
 
 const SECONDS = 6;
 const REDUCED = "(prefers-reduced-motion: reduce)";
-const subscribe = (change: () => void) => {
-  const query = window.matchMedia(REDUCED);
-  query.addEventListener("change", change);
-  return () => query.removeEventListener("change", change);
-};
+const DESKTOP = "(min-width: 64rem)";
+
+function useMedia(value: string) {
+  return useSyncExternalStore(
+    (change) => {
+      const query = window.matchMedia(value);
+      query.addEventListener("change", change);
+      return () => query.removeEventListener("change", change);
+    },
+    () => window.matchMedia(value).matches,
+    () => false,
+  );
+}
 
 export function OfferBlocks({ compact = false }: { compact?: boolean }) {
   const { products, categories, offers, priceOf, settings, quantityOf, setQuantity } = useStore();
@@ -27,7 +36,8 @@ export function OfferBlocks({ compact = false }: { compact?: boolean }) {
   // En pausa mientras se mira o usa el slide; "stopped" es la del botón.
   const [held, setHeld] = useState(false);
   const [stopped, setStopped] = useState(false);
-  const still = useSyncExternalStore(subscribe, () => window.matchMedia(REDUCED).matches, () => false);
+  const still = useMedia(REDUCED);
+  const desktop = useMedia(DESKTOP);
   const running = !still && !stopped && !held && list.length > 1;
 
   const go = (next: number) =>
@@ -42,6 +52,25 @@ export function OfferBlocks({ compact = false }: { compact?: boolean }) {
     return () => clearTimeout(timer);
   }, [running, index, list.length]);
 
+  const block = ({ offer, product }: (typeof list)[number], className: string, animate: boolean, bare = false) => (
+    <OfferBlock key={product.id} className={className} animate={animate}
+      brand={compact && !desktop ? undefined : <StoreMark />}
+      slide={{ ...offerSlide(offer, product, priceOf(product), settings), bare }}
+      href={`/producto/${product.id}`}
+      // A media altura no hay sitio para el botón: el bloque abre la ficha.
+      onAdd={compact && !desktop ? undefined : () => setQuantity(product.id, quantityOf(product.id) + 1)} />
+  );
+
+  if (desktop) {
+    return (
+      <section aria-label={compact ? "Más ofertas" : "Ofertas"} className={`grid gap-3 rounded-3xl p-3 shadow-card ${compact ? "grid-cols-3" : "grid-cols-4"}`}
+        style={{ background: gradientCss("top-right", "cobalt") }}>
+        {!compact && <StoreIntro />}
+        {list.slice(0, 3).map((slide) => block(slide, `rounded-2xl ${compact ? "h-40" : "h-84"}`, true, true))}
+      </section>
+    );
+  }
+
   return (
     <section aria-label={compact ? "Más ofertas" : "Ofertas"} aria-roledescription="carrusel">
       {!compact && <h2 className="mb-2 text-lg font-semibold">Ofertas</h2>}
@@ -53,16 +82,8 @@ export function OfferBlocks({ compact = false }: { compact?: boolean }) {
           const { scrollLeft, clientWidth } = e.currentTarget;
           if (clientWidth) setIndex(Math.round(scrollLeft / clientWidth));
         }}>
-        {list.map(({ offer, product }, i) => (
-          <OfferBlock key={product.id} className={`w-full shrink-0 snap-start ${compact ? "h-32 md:h-44" : "h-64 md:h-90"}`}
-            // Solo se animan el slide visible y sus vecinos.
-            animate={Math.abs(i - index) <= 1}
-            brand={compact ? undefined : <StoreMark />}
-            slide={offerSlide(offer, product, priceOf(product), settings)}
-            href={`/producto/${product.id}`}
-            // A media altura no hay sitio para el botón: el bloque abre la ficha.
-            onAdd={compact ? undefined : () => setQuantity(product.id, quantityOf(product.id) + 1)} />
-        ))}
+        {/* Solo se animan el slide visible y sus vecinos. */}
+        {list.map((slide, i) => block(slide, `w-full shrink-0 snap-start ${compact ? "h-32 md:h-44" : "h-64 md:h-90"}`, Math.abs(i - index) <= 1))}
       </div>
       {list.length > 1 && (
         <div className="mt-1 flex items-center justify-center">
