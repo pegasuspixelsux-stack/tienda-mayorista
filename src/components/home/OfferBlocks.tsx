@@ -1,9 +1,7 @@
 "use client";
 
-/** Portada: en móvil, un slide a todo el ancho que rota solo; en escritorio,
- * el hero de la tienda, sin ofertas. "compact": la segunda tanda, a media altura y en orden inverso. */
+/** Ofertas dentro de la cuadrícula: en móvil, un carrusel 2:1; en escritorio, tres en un banner. */
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { StoreHero } from "./StoreHero";
 import { useStore } from "@/components/store/StoreProvider";
 import { gradientCss, offerSlides } from "@/lib/offers";
 import { OfferBlock } from "./OfferBlock";
@@ -27,10 +25,10 @@ function useMedia(value: string) {
   );
 }
 
-export function OfferBlocks({ compact = false }: { compact?: boolean }) {
+export function OfferBlocks() {
   const { products, categories, offers, priceOf, settings, quantityOf, setQuantity } = useStore();
-  const slides = offerSlides(offers, products, categories);
-  const list = compact ? slides.reverse() : slides;
+  // En orden inverso: primero las que el hero anterior no mostraba.
+  const list = offerSlides(offers, products, categories).reverse();
   const track = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   // En pausa mientras se mira o usa el slide; "stopped" es la del botón.
@@ -54,14 +52,12 @@ export function OfferBlocks({ compact = false }: { compact?: boolean }) {
 
   const block = ({ offer, product }: (typeof list)[number], className: string, animate: boolean, bare = false) => (
     <OfferBlock key={product.id} className={className} animate={animate}
-      brand={compact && !desktop ? undefined : <StoreMark />}
+      brand={desktop ? <StoreMark /> : undefined}
       slide={{ ...offerSlide(offer, product, priceOf(product), settings), bare }}
       href={`/producto/${product.id}`}
       // A media altura no hay sitio para el botón: el bloque abre la ficha.
-      onAdd={compact && !desktop ? undefined : () => setQuantity(product.id, quantityOf(product.id) + 1)} />
+      onAdd={!desktop ? undefined : () => setQuantity(product.id, quantityOf(product.id) + 1)} />
   );
-
-  if (desktop && !compact) return <StoreHero />;
 
   if (desktop) {
     return (
@@ -73,8 +69,7 @@ export function OfferBlocks({ compact = false }: { compact?: boolean }) {
   }
 
   return (
-    <section aria-label={compact ? "Más ofertas" : "Ofertas"} aria-roledescription="carrusel">
-      {!compact && <h2 className="mb-2 text-lg font-semibold">Ofertas</h2>}
+    <section aria-label="Más ofertas" aria-roledescription="carrusel">
       <div ref={track} className={`${carousel} snap-mandatory gap-0 rounded-2xl shadow-card`}
         onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)}
         onPointerCancel={() => setHeld(false)}
@@ -84,7 +79,7 @@ export function OfferBlocks({ compact = false }: { compact?: boolean }) {
           if (clientWidth) setIndex(Math.round(scrollLeft / clientWidth));
         }}>
         {/* Solo se animan el slide visible y sus vecinos. */}
-        {list.map((slide, i) => block(slide, `w-full shrink-0 snap-start ${compact ? "aspect-[2/1]" : "h-64 md:h-90"}`, Math.abs(i - index) <= 1))}
+        {list.map((slide, i) => block(slide, "aspect-[2/1] w-full shrink-0 snap-start", Math.abs(i - index) <= 1))}
       </div>
       {list.length > 1 && (
         <div className="mt-1 flex items-center justify-center">

@@ -1,6 +1,6 @@
 "use client";
 
-/** Hero de escritorio: presentación de la tienda a la izquierda, foto a la derecha.
+/** Hero de la portada. Móvil: foto arriba y texto debajo; escritorio: texto a la izquierda.
  * Foto: "Fruit section of a grocery store", Wikimedia Commons, CC0. */
 import Image from "next/image";
 import Link from "next/link";
@@ -12,19 +12,20 @@ export function StoreHero() {
   const secondary = "inline-flex min-h-11 items-center rounded-full px-5 text-sm font-semibold ring-1 ring-white/60 hover:bg-white/10";
 
   return (
-    <section aria-labelledby="titulo-hero" className="relative h-[26rem] overflow-hidden rounded-3xl bg-[#0a2a66] text-white shadow-card">
-      <div className="absolute inset-y-0 right-0 w-3/5">
-        <Image src="/hero-supermercado.jpg" alt="" fill priority sizes="700px" className="object-cover" />
+    <section aria-labelledby="titulo-hero" className="relative overflow-hidden lg:h-[26rem] rounded-3xl bg-[#0a2a66] text-white shadow-card">
+      <div className="relative h-44 lg:absolute lg:inset-y-0 lg:right-0 lg:h-auto lg:w-3/5">
+        <Image src="/hero-supermercado.jpg" alt="" fill priority sizes="(min-width: 64rem) 850px, 100vw" className="object-cover" />
+        <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-[#0a2a66] to-transparent to-60% lg:hidden" />
       </div>
-      <div aria-hidden="true" className="absolute inset-0"
+      <div aria-hidden="true" className="absolute inset-0 max-lg:hidden"
         style={{ background: "linear-gradient(to right, #0a2a66 40%, rgb(10 42 102 / 0.8) 55%, rgb(10 42 102 / 0) 85%)" }} />
-      <div className="relative flex h-full w-1/2 flex-col items-start justify-center gap-5 pl-14">
+      <div className="relative flex flex-col items-start gap-3 p-4 pt-1 lg:h-full lg:w-1/2 lg:justify-center lg:gap-5 lg:p-0 lg:pl-14">
         <StoreMark />
         <p className="text-xs font-semibold tracking-wide text-white/75 uppercase">{settings.businessName}</p>
-        <h2 id="titulo-hero" className="text-4xl leading-tight font-semibold tracking-tight text-balance">
+        <h2 id="titulo-hero" className="text-2xl leading-tight lg:text-4xl font-semibold tracking-tight text-balance">
           Todo para tu negocio y tu hogar
         </h2>
-        <p className="max-w-md text-base leading-relaxed text-white/85">
+        <p className="max-w-md text-sm leading-relaxed text-white/85 lg:text-base">
           Compra al detalle como invitado o entra con tu cuenta mayorista y accede a precios por volumen.
         </p>
         <div className="flex flex-wrap gap-3">

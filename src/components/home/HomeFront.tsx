@@ -11,6 +11,7 @@ import { CategoryPills, type HomeFilter } from "./CategoryPills";
 import { Departments } from "./Departments";
 import { OfferBlocks } from "./OfferBlocks";
 import { HomeSkeleton } from "./shared";
+import { StoreHero } from "./StoreHero";
 
 export function HomeFront({ view }: { view?: string | null }) {
   const { status, products, categories, priceOf } = useStore();
@@ -50,8 +51,8 @@ export function HomeFront({ view }: { view?: string | null }) {
 
       {filter === "all" ? (
         <>
-          <OfferBlocks />
-          <ProductGrid title="Todos" products={products} pageSize={12} insert={<OfferBlocks compact />} />
+          <StoreHero />
+          <ProductGrid title="Todos" products={products} pageSize={12} insert={<OfferBlocks />} />
           <Departments />
         </>
       ) : (

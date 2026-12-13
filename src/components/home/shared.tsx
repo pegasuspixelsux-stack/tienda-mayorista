@@ -51,7 +51,7 @@ export function HomeSkeleton() {
   return (
     <div role="status" aria-label="Cargando portada" className="space-y-4">
       <div className="flex gap-2">{[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-11 w-24 rounded-full" />)}</div>
-      <Skeleton className="h-64 w-full md:h-90" />
+      <Skeleton className="h-96 w-full lg:h-[26rem]" />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-56" />)}</div>
     </div>
   );
